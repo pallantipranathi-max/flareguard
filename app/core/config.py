@@ -1,0 +1,35 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    APP_NAME: str = "FlareGuard"
+    APP_VERSION: str = "0.1.0"
+    ENVIRONMENT: str = "development"
+
+    DATABASE_URL: str = "sqlite:///./flareguard.db"
+    CHROMA_PATH: str = "./chroma_data"
+
+    NASA_FIRMS_MAP_KEY: str = ""
+    LLM_API_KEY: str = ""
+
+    JWT_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
+    # Deterministic Engine Defaults (SIH26162)
+    SAFETY_BUFFER_METERS: float = 500.0
+    PERSISTENCE_WINDOW_DAYS: int = 21
+    MIN_CONFIDENCE_THRESHOLD: int = 30
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
