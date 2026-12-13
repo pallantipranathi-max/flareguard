@@ -1,0 +1,42 @@
+[
+  {
+    "id": "OSM-VIZAG-HPCL",
+    "name": "HPCL Visakhapatnam Refinery",
+    "facility_type": "refinery",
+    "region": "Visakhapatnam, Andhra Pradesh",
+    "centroid_lat": 17.6885,
+    "centroid_lon": 83.2465,
+    "polygon_wkt": "POLYGON((83.2410 17.6840, 83.2520 17.6840, 83.2520 17.6930, 83.2410 17.6930, 83.2410 17.6840))",
+    "expected_flare_frp_mw": 18.5
+  },
+  {
+    "id": "OSM-HYD-PATANCHERU",
+    "name": "Patancheru IDA Chemical & Pharma Cluster",
+    "facility_type": "chemical_plant",
+    "region": "Hyderabad, Telangana",
+    "centroid_lat": 17.5325,
+    "centroid_lon": 78.2645,
+    "polygon_wkt": "POLYGON((78.2580 17.5270, 78.2710 17.5270, 78.2710 17.5380, 78.2580 17.5380, 78.2580 17.5270))",
+    "expected_flare_frp_mw": 12.0
+  },
+  {
+    "id": "OSM-JAMNAGAR-RIL",
+    "name": "Jamnagar Refining Complex",
+    "facility_type": "refinery",
+    "region": "Jamnagar, Gujarat",
+    "centroid_lat": 22.3620,
+    "centroid_lon": 69.8650,
+    "polygon_wkt": "POLYGON((69.8550 22.3540, 69.8750 22.3540, 69.8750 22.3700, 69.8550 22.3700, 69.8550 22.3540))",
+    "expected_flare_frp_mw": 24.0
+  },
+  {
+    "id": "OSM-SINGRAULI-NTPC",
+    "name": "NTPC Singrauli Super Thermal Power Station",
+    "facility_type": "thermal_power",
+    "region": "Singrauli, Madhya Pradesh",
+    "centroid_lat": 24.1035,
+    "centroid_lon": 82.7065,
+    "polygon_wkt": "POLYGON((82.6990 24.0980, 82.7140 24.0980, 82.7140 24.1090, 82.6990 24.1090, 82.6990 24.0980))",
+    "expected_flare_frp_mw": 20.0
+  }
+]
