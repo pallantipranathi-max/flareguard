@@ -1,19 +1,22 @@
 """
-Stage 1: Spatial Context Attribution Engine (v1 — Shapely WKT Polygon & Degree Buffer).
+Stage 1: Spatial Context Attribution Engine (v2 — WGS84 Geodesic Meter Projection).
 
-Evaluates whether a satellite thermal hotspot falls inside or within the safety buffer
-of any registered OpenStreetMap industrial facility polygon.
+Evaluates whether a satellite thermal hotspot falls inside or within the exact geodesic
+safety buffer (meters) of any registered OpenStreetMap industrial facility polygon.
 """
 
 from dataclasses import dataclass
 
+from pyproj import Geod
 from shapely import wkt
 from shapely.geometry import Point
+from shapely.geometry.base import BaseGeometry
+from shapely.ops import nearest_points
 
 from app.db.models import Facility
 
-# Approximate meters per degree at the equator (refined to PyProj geodesic in v2)
-METERS_PER_DEGREE_APPROX = 111_320.0
+# WGS84 ellipsoid model for accurate geodesic distance calculations across latitudes
+_WGS84_GEOD = Geod(ellps="WGS84")
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,18 @@ class SpatialContext:
     distance_to_facility_m: float | None
     is_inside_polygon: bool
     is_within_safety_buffer: bool
+
+
+def _geodesic_distance_meters(polygon: BaseGeometry, hotspot_point: Point) -> float:
+    """Compute exact WGS84 geodesic distance in meters from polygon boundary to point."""
+    nearest_poly_point = nearest_points(polygon, hotspot_point)[0]
+    _, _, distance_m = _WGS84_GEOD.inv(
+        nearest_poly_point.x,
+        nearest_poly_point.y,
+        hotspot_point.x,
+        hotspot_point.y,
+    )
+    return float(distance_m)
 
 
 def evaluate_spatial_context(
@@ -43,11 +58,9 @@ def evaluate_spatial_context(
 
     # Shapely uses (x=longitude, y=latitude) coordinate order
     hotspot_point = Point(longitude, latitude)
-    buffer_deg = buffer_meters / METERS_PER_DEGREE_APPROX
 
     closest_facility: Facility | None = None
     min_distance_m = float("inf")
-    inside_match = False
 
     for facility in facilities:
         polygon = wkt.loads(facility.polygon_wkt)
@@ -59,13 +72,12 @@ def evaluate_spatial_context(
                 is_within_safety_buffer=True,
             )
 
-        distance_m = polygon.distance(hotspot_point) * METERS_PER_DEGREE_APPROX
+        distance_m = _geodesic_distance_meters(polygon, hotspot_point)
         if distance_m < min_distance_m:
             min_distance_m = distance_m
             closest_facility = facility
-            inside_match = polygon.buffer(buffer_deg).contains(hotspot_point)
 
-    within_buffer = inside_match or (min_distance_m <= buffer_meters)
+    within_buffer = min_distance_m <= buffer_meters
     return SpatialContext(
         facility=closest_facility if within_buffer else None,
         distance_to_facility_m=round(min_distance_m, 2),
