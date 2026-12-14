@@ -39,3 +39,23 @@ Open **`http://127.0.0`** for interactive Swagger API documentation.
 pytest
 ruff check .
 ```
+## Database & Telemetry Ingestion
+
+FlareGuard uses **SQLAlchemy 2.0** and **Alembic** to persist registered industrial boundaries, satellite thermal detections, and deterministic verification audit records:
+
+- **`facilities`**: OpenStreetMap (OSM) WKT industrial polygons and baseline expected flare FRP thresholds.
+- **`thermal_hotspots`**: NASA FIRMS satellite detections indexed by `(latitude, longitude, acquired_at)` for fast 21-day rolling window queries.
+- **`verification_events`**: One-to-one auditable classification records storing spatial buffer distance, persistence ratio, FRP Z-score, and triggered rule IDs.
+
+### Setup & Seeding Commands
+
+```bash
+# Apply Alembic database migrations
+alembic upgrade head
+
+# Seed curated Indian OSM industrial polygons and NASA FIRMS sample telemetry (idempotent)
+python -m data.seed
+
+# Run database and ingestion test suite
+pytest
+```
