@@ -5,7 +5,7 @@ Uses PyJWT to issue and validate time-bounded access tokens for disaster-respons
 operators and external ingestion clients.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -24,13 +24,13 @@ def create_access_token(
 ) -> str:
     """Generate a signed JWT access token for an authenticated operator or service."""
     cfg = settings or get_settings()
-    expire = datetime.now(timezone.utc) + (
+    expire = datetime.now(UTC) + (
         expires_delta or timedelta(minutes=cfg.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     payload: dict[str, Any] = {
         "sub": subject,
         "exp": expire,
-        "iat": datetime.now(timezone.utc),
+        "iat": datetime.now(UTC),
     }
     return jwt.encode(payload, cfg.JWT_SECRET_KEY, algorithm=cfg.JWT_ALGORITHM)
 

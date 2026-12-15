@@ -8,8 +8,8 @@ geospatial verification engine, RAG SOP copilot, and MCP server.
 import logging
 import sys
 import time
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Generator
 
 
 def setup_logging(level: int = logging.INFO) -> logging.Logger:

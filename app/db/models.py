@@ -28,9 +28,8 @@ class Facility(Base, TimestampMixin):
     polygon_wkt: Mapped[str] = mapped_column(Text, nullable=False)
     expected_flare_frp_mw: Mapped[float] = mapped_column(Float, nullable=False, default=15.0)
 
-    verification_events: Mapped[list["VerificationEvent"]] = relationship(
-        back_populates="facility"
-    )
+    verification_events: Mapped[list["VerificationEvent"]] = relationship(back_populates="facility")
+
 
 class ThermalHotspot(Base, TimestampMixin):
     """Satellite thermal anomaly detection ingested from NASA FIRMS telemetry."""
@@ -55,9 +54,8 @@ class ThermalHotspot(Base, TimestampMixin):
     )
 
     # Composite spatial-temporal index for fast 21-day rolling window queries
-    __table_args__ = (
-        Index("ix_hotspot_lat_lon_time", "latitude", "longitude", "acquired_at"),
-    )
+    __table_args__ = (Index("ix_hotspot_lat_lon_time", "latitude", "longitude", "acquired_at"),)
+
 
 class VerificationEvent(Base, TimestampMixin):
     """Deterministic verification audit record for a specific thermal hotspot."""

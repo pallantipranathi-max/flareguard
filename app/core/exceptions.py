@@ -21,7 +21,7 @@ class InvalidTelemetryError(FlareGuardError):
     """Raised when satellite coordinates or FRP readings fall outside valid physical bounds."""
 
     def __init__(self, message: str) -> None:
-        super().__init__(message=message, status_code=status.HTTP_422_UNPROCESSABLE_ENTITY)
+        super().__init__(message=message, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
 class FacilityNotFoundError(FlareGuardError):
@@ -38,9 +38,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     """Attach domain exception handlers to the FastAPI application instance."""
 
     @app.exception_handler(FlareGuardError)
-    async def flareguard_exception_handler(
-        request: Request, exc: FlareGuardError
-    ) -> JSONResponse:
+    async def flareguard_exception_handler(request: Request, exc: FlareGuardError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
             content={
