@@ -8,6 +8,7 @@ Orchestrates:
 Persists the ThermalHotspot and VerificationEvent atomically to SQLAlchemy.
 """
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
@@ -15,14 +16,13 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.logging import get_logger
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
 from app.engine.classifier import ClassificationDecision, classify_hotspot
 from app.engine.persistence import PersistenceMetrics, _ensure_utc, evaluate_temporal_persistence
 from app.engine.spatial import SpatialContext, evaluate_spatial_context
-from app.schemas.hotspot import HotspotIngestRequest
+from app.schemas.telemetry import HotspotIngestRequest
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 SUPPRESSED_VERDICTS = frozenset(
     {
