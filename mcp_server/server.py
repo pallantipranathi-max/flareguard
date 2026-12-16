@@ -15,7 +15,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from sqlalchemy import func, select
 
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
@@ -28,7 +28,7 @@ from app.engine import (
 from app.rag import get_default_retriever, query_sop_copilot
 from app.schemas.telemetry import HotspotIngestRequest
 
-mcp = FastMCP("FlareGuard-ThermoVerify")
+mcp = MCPServer("FlareGuard-ThermoVerify")
 
 
 @mcp.tool()
