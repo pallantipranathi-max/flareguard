@@ -119,14 +119,21 @@ async def query_sop_copilot(
     model_used = "deterministic-grounded-synthesizer"
     answer = ""
 
-    if cfg.GROQ_API_KEY and cfg.GROQ_API_KEY != "your_groq_api_key_here":
+    groq_key = getattr(cfg, "groq_api_key", "") or getattr(cfg, "GROQ_API_KEY", "")
+    model_name = (
+        getattr(cfg, "groq_model", "")
+        or getattr(cfg, "MODEL_NAME", "")
+        or "llama-3.3-70b-versatile"
+    )
+
+    if groq_key and groq_key != "your_groq_api_key_here":
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
                     "https://groq.com",
-                    headers={"Authorization": f"Bearer {cfg.GROQ_API_KEY}"},
+                    headers={"Authorization": f"Bearer {groq_key}"},
                     json={
-                        "model": cfg.MODEL_NAME,
+                        "model": model_name,
                         "temperature": 0.0,
                         "messages": [
                             {"role": "system", "content": system_prompt},

@@ -29,6 +29,10 @@ def _tokenize(text: str) -> list[str]:
 class DeterministicHashEmbeddingFunction(EmbeddingFunction[Documents]):
     """Lightweight, offline-safe 256-dim signed feature-hashing embedder for ChromaDB."""
 
+    @staticmethod
+    def name() -> str:
+        return "flareguard-hash-256"
+
     def __init__(self, dim: int = 256) -> None:
         self.dim = dim
 
@@ -164,3 +168,43 @@ def build_default_retriever(sop_dir: Path | str = Path("data/sops")) -> HybridSO
     """Build an in-memory HybridSOPRetriever from the default NDMA SOP directory."""
     chunks = load_and_chunk_sop_directory(sop_dir=sop_dir)
     return HybridSOPRetriever(chunks=chunks)
+
+
+STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "how",
+        "in",
+        "into",
+        "is",
+        "it",
+        "must",
+        "of",
+        "on",
+        "or",
+        "should",
+        "such",
+        "that",
+        "the",
+        "to",
+        "what",
+        "when",
+        "where",
+        "which",
+        "with",
+    }
+)
+
+
+def _tokenize(text: str) -> list[str]:
+    """Lowercase alphanumeric + hyphenated regulatory code tokenizer excluding stopwords."""
+    return [tok for tok in TOKEN_PATTERN.findall(text.lower()) if tok not in STOPWORDS]

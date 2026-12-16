@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import auth, health
+from app.api.rag import router as rag_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
@@ -57,3 +58,4 @@ register_exception_handlers(app)
 # Mount core system and authentication routers
 app.include_router(health.router)
 app.include_router(auth.router)
+app.include_router(rag_router)
