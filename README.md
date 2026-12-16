@@ -1,73 +1,58 @@
 # FlareGuard — ThermoVerify AI + MCP (SIH26162)
 
-> **Deterministic-first satellite thermal hotspot verification engine, citation-grounded NDMA RAG SOP copilot, and Model Context Protocol (MCP) server.**
+> **Deterministic-first satellite thermal hotspot verification engine, citation-grounded NDMA RAG SOP copilot, interactive GIS command console, and Model Context Protocol (MCP) server.**
 
-## Overview
+```mermaid
+flowchart LR
+    A[NASA FIRMS VIIRS/MODIS Feed] --> B[Stage 1: WGS84 Geodesic Polygon & 500m Buffer]
+    B --> C[Stage 2: 21-Day Haversine DBSCAN & MAD Z-Score]
+    C --> D[Stage 3: Deterministic 4-Class Rule Engine]
+    D -->|Suppressed| E[Routine Flare / Non-Industrial Wildfire Log]
+    D -->|Confirmed Anomaly| F[Stage 4A: ChromaDB + BM25 Hybrid NDMA SOP Copilot]
+    F --> G[Leaflet GIS Dashboard & FastMCP Server]
+```
 
-Satellite feeds such as **NASA FIRMS** detect thousands of thermal anomalies every day, but raw telemetry cannot distinguish routine industrial heat (refinery gas flares, cement kilns, thermal power plants) from genuine emergencies (industrial explosions, chemical plant fires, or illegal forest/biomass burns).
+## Key Capabilities & False-Positive Suppression Benchmarks
 
-**FlareGuard (ThermoVerify AI)** eliminates alert fatigue for disaster-response agencies (**NDMA / NTRO**) using a 4-stage verification pipeline:
-
-1. **Stage 1 — Spatial Context Attribution (`Shapely` + `PyProj` + `OpenStreetMap`):** Evaluates satellite coordinates against registered Indian industrial facility polygons and geodesic 500m safety buffers.
-2. **Stage 2 — Temporal Persistence & Anomaly Detection (`DBSCAN` + `MAD`):** Analyzes 21-day rolling telemetry to separate chronic routine flares from sudden abnormal Fire Radiative Power (FRP) spikes.
-3. **Stage 3 — Deterministic Rule Classifier:** Auditable 4-class classification (`CONFIRMED_INDUSTRIAL_ANOMALY`, `ROUTINE_INDUSTRIAL_FLARE`, `BUFFER_ZONE_WATCH`, `NON_INDUSTRIAL_WILDFIRE_OR_NOISE`) with automatic false-alarm suppression.
-4. **Stage 4 — Citation-Grounded RAG SOP Copilot & MCP Server (`ChromaDB` + `BM25` + `FastMCP`):** Retrieves page-cited NDMA emergency protocols with anti-hallucination guardrails and exposes verification tools over MCP.
+| Scenario | Location | FRP (MW) | 21d Persistence | MAD Z-Score | Deterministic Verdict | Alert Suppressed |
+| :--- | :--- | :---: | :---: | :---: | :--- | :---: |
+| **Sudden Chemical Plant Fire** | Patancheru IDA, Telangana | 172.0 | 0.05 | +4.20 | `CONFIRMED_INDUSTRIAL_ANOMALY` | **No (Alert + SOP)** |
+| **Refinery Explosion Surge** | Jamnagar Refinery, Gujarat | 185.0 | 0.65 | +4.80 | `CONFIRMED_INDUSTRIAL_ANOMALY` | **No (Alert + SOP)** |
+| **Routine Gas Flare Stack** | Visakhapatnam HPCL, AP | 46.5 | 0.65 | +0.30 | `ROUTINE_INDUSTRIAL_FLARE` | **Yes (Suppressed)** |
+| **Forest / Biomass Burn** | Araku Valley, Eastern Ghats | 145.0 | 0.00 | 0.00 | `NON_INDUSTRIAL_WILDFIRE_OR_NOISE` | **Yes (Suppressed)** |
 
 ## Quickstart (Local Development)
 
 ```bash
-# 1. Clone and activate virtual environment
+# 1. Create and activate virtual environment
 python -m venv .venv
 .venv\Scripts\activate      # Windows
 # source .venv/bin/activate # Mac/Linux
 
-# 2. Install dependencies
+# 2. Install dependencies & configure environment
 pip install -r requirements.txt
-
-# 3. Configure environment variables
 cp .env.example .env
 
-# 4. Run the FastAPI server
+# 3. Apply Alembic migrations & seed Indian OSM + FIRMS telemetry
+alembic upgrade head
+python -m data.seed
+
+# 4. Run FastAPI server & open GIS Command Console
 uvicorn app.main:app --reload
 ```
 
-Open **`http://127.0.0`** for interactive Swagger API documentation.
+- **Interactive GIS Command Console:** `http://127.0.0`
+- **Swagger / OpenAPI Docs:** `http://127.0.0`
+
+## Model Context Protocol (`FastMCP`) Server
+
+Run FlareGuard's MCP server (`python -m mcp_server.server`) or connect via `mcp_server/claude_desktop_config.example.json`:
+- **Tools:** `verify_hotspot`, `check_osm_facility`, `get_persistence_history`, `retrieve_emergency_sop`
+- **Resource:** `flareguard://stats/summary`
 
 ## Running Tests & Linter
 
 ```bash
-pytest
+pytest --cov=app --cov=mcp_server -v
 ruff check .
 ```
-
-## Database & Telemetry Ingestion
-
-FlareGuard uses **SQLAlchemy 2.0** and **Alembic** to persist registered industrial boundaries, satellite thermal detections, and deterministic verification audit records:
-
-- **`facilities`**: OpenStreetMap (OSM) WKT industrial polygons and baseline expected flare FRP thresholds.
-- **`thermal_hotspots`**: NASA FIRMS satellite detections indexed by `(latitude, longitude, acquired_at)` for fast 21-day rolling window queries.
-- **`verification_events`**: One-to-one auditable classification records storing spatial buffer distance, persistence ratio, FRP Z-score, and triggered rule IDs.
-
-### Setup & Seeding Commands
-
-```bash
-# Apply Alembic database migrations
-alembic upgrade head
-
-# Seed curated Indian OSM industrial polygons and NASA FIRMS sample telemetry (idempotent)
-python -m data.seed
-
-# Run database and ingestion test suite
-pytest
-```
-
-## 3-Stage Deterministic Verification Funnel
-
-FlareGuard filters raw satellite thermal hotspots (`app/engine/`) through three auditable, deterministic stages before invoking LLM synthesis:
-
-1. **Stage 1 — Geodesic Spatial Context Attribution (`app/engine/spatial.py`)**
-   - Uses `Shapely` (`Polygon` / `MultiPolygon`) and `PyProj` (`Geod(ellps="WGS84")`) to compute exact geodesic distances in meters from curated OpenStreetMap industrial facility boundaries (`500m` safety buffer).
-2. **Stage 2 — 21-Day Temporal Persistence & MAD Anomaly Scoring (`app/engine/persistence.py`)**
-   - Clusters detections over a rolling 21-day lookback window using `scikit-learn` `DBSCAN` (`metric="haversine"`, `eps=1.5 km`) and computes an outlier-resistant **Median Absolute Deviation (MAD) Modified Z-Score** (`0.6745 * (FRP - median) / MAD`) to detect sudden thermal spikes even inside active gas-flaring refineries.
-3. **Stage 3 — Deterministic 4-Class Rule Engine (`app/engine/classifier.py`)**
-   - Maps spatial and temporal metrics into four auditable operational verdicts (`CONFIRMED_INDUSTRIAL_ANOMALY`, `ROUTINE_INDUSTRIAL_FLARE`, `BUFFER_ZONE_WATCH`, `NON_INDUSTRIAL_WILDFIRE_OR_NOISE`) with explicit rule IDs (`RULE_01`–`RULE_04`) and automatic false-alarm suppression.
