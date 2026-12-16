@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import auth, health
 from app.api.rag import router as rag_router
+from app.api.verification import router as verification_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
@@ -59,3 +60,4 @@ register_exception_handlers(app)
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(rag_router)
+app.include_router(verification_router)
