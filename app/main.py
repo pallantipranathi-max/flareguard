@@ -17,6 +17,7 @@ from app.api.verification import router as verification_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
+from app.ui.dashboard import router as dashboard_router
 
 settings = get_settings()
 
@@ -61,3 +62,4 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(rag_router)
 app.include_router(verification_router)
+app.include_router(dashboard_router)

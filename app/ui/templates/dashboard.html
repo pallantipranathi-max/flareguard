@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlareGuard — ThermoVerify AI Command Console</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com"
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com"
+    crossorigin=""
+  ></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --safe: #22c55e;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; flex-direction: column; min-height: 100vh; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.5rem; display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.3px; }
+    header span.badge {
+      background: rgba(56, 189, 248, 0.15); color: var(--accent);
+      border: 1px solid var(--accent); padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.78rem;
+    }
+    .kpi-bar {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem; padding: 1rem 1.5rem;
+    }
+    .kpi-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.85rem 1rem;
+    }
+    .kpi-card .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .kpi-card .value { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; }
+    .main-grid {
+      display: grid; grid-template-columns: 1.4fr 1fr; gap: 1rem; padding: 0 1.5rem 1.5rem; flex: 1;
+    }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;
+    }
+    .card h2 { font-size: 1rem; color: var(--accent); }
+    #map { height: 460px; width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    .form-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+    input, select, button {
+      background: #0f172a; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 0.5rem 0.65rem; font-size: 0.85rem;
+    }
+    button {
+      background: var(--accent); color: #0f172a; font-weight: 700; cursor: pointer; border: none;
+    }
+    button:hover { opacity: 0.92; }
+    .preset-bar { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+    .preset-btn {
+      background: #334155; color: var(--text); font-weight: 500; font-size: 0.76rem; padding: 0.35rem 0.6rem;
+    }
+    pre.output-box {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 0.75rem; font-size: 0.8rem; white-space: pre-wrap; max-height: 220px; overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>FlareGuard — ThermoVerify AI + MCP Command Console</h1>
+    <span class="badge">Deterministic 3-Stage Engine + NDMA Hybrid RAG</span>
+  </header>
+
+  <section class="kpi-bar">
+    <div class="kpi-card"><div class="label">Monitored Facilities</div><div class="value" id="kpi-facilities">-</div></div>
+    <div class="kpi-card"><div class="label">Verified Detections</div><div class="value" id="kpi-events">-</div></div>
+    <div class="kpi-card"><div class="label">Confirmed Anomalies</div><div class="value" style="color:var(--danger)" id="kpi-anomalies">-</div></div>
+    <div class="kpi-card"><div class="label">False Alarms Suppressed</div><div class="value" style="color:var(--safe)" id="kpi-suppressed">-</div></div>
+    <div class="kpi-card"><div class="label">Suppression Rate</div><div class="value" style="color:var(--accent)" id="kpi-rate">-</div></div>
+  </section>
+
+  <main class="main-grid">
+    <div class="card">
+      <h2>Geospatial Industrial Polygon &amp; Thermal Feed Map</h2>
+      <div id="map"></div>
+      <div class="preset-bar">
+        <button class="preset-btn" onclick="fillPreset(17.5325, 78.2645, 172.0)">Simulate Patancheru Chemical Anomaly (172 MW)</button>
+        <button class="preset-btn" onclick="fillPreset(22.3450, 69.8520, 46.5)">Simulate Jamnagar Routine Flare (46.5 MW)</button>
+        <button class="preset-btn" onclick="fillPreset(18.3200, 82.8700, 145.0)">Simulate Araku Forest Fire (145 MW)</button>
+      </div>
+      <div class="form-row">
+        <input id="lat" type="number" step="0.0001" value="17.5325" placeholder="Latitude" />
+        <input id="lon" type="number" step="0.0001" value="78.2645" placeholder="Longitude" />
+        <input id="frp" type="number" step="0.5" value="172.0" placeholder="FRP (MW)" />
+      </div>
+      <button onclick="submitHotspot()">Verify Satellite Hotspot (Stages 1-3 + SOP)</button>
+    </div>
+
+    <div class="card">
+      <h2>Verification Audit &amp; Citation-Grounded NDMA SOP Copilot</h2>
+      <pre class="output-box" id="verify-output">Click "Verify Satellite Hotspot" to run Stages 1-3...</pre>
+      <h2>Ask NDMA Emergency SOP Copilot</h2>
+      <div style="display:flex; gap:0.5rem;">
+        <input id="sop-query" style="flex:1;" value="What is the evacuation perimeter and foam protocol for Patancheru chemical fire?" />
+        <button onclick="askSop()">Query SOP</button>
+      </div>
+      <pre class="output-box" id="sop-output">Grounded NDMA SOP citations will appear here...</pre>
+    </div>
+  </main>
+
+  <script>
+    const map = L.map("map").setView([20.5937, 78.9629], 5);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const markerLayer = L.layerGroup().addTo(map);
+
+    function fillPreset(lat, lon, frp) {
+      document.getElementById("lat").value = lat;
+      document.getElementById("lon").value = lon;
+      document.getElementById("frp").value = frp;
+    }
+
+    async function refreshDashboard() {
+      const statsRes = await fetch("/api/v1/stats");
+      if (statsRes.ok) {
+        const s = await statsRes.json();
+        document.getElementById("kpi-facilities").textContent = s.facilities_monitored;
+        document.getElementById("kpi-events").textContent = s.total_events;
+        document.getElementById("kpi-anomalies").textContent = s.confirmed_anomalies;
+        document.getElementById("kpi-suppressed").textContent = s.suppressed_false_positives;
+        document.getElementById("kpi-rate").textContent = s.suppression_rate_pct + "%";
+      }
+
+      const facRes = await fetch("/api/v1/facilities");
+      if (facRes.ok) {
+        const geojson = await facRes.json();
+        L.geoJSON(geojson, {
+          style: { color: "#38bdf8", weight: 2, fillOpacity: 0.2 },
+          onEachFeature: (feature, layer) => {
+            const p = feature.properties;
+            layer.bindPopup(`<b>${p.name}</b><br/>Type: ${p.facility_type}<br/>Baseline FRP: ${p.expected_flare_frp_mw} MW`);
+          }
+        }).addTo(map);
+      }
+    }
+
+    async function submitHotspot() {
+      const lat = parseFloat(document.getElementById("lat").value);
+      const lon = parseFloat(document.getElementById("lon").value);
+      const frp = parseFloat(document.getElementById("frp").value);
+
+      const res = await fetch("/api/v1/verify?include_sop=true", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          latitude: lat,
+          longitude: lon,
+          frp_mw: frp,
+          brightness_k: 365.0,
+          confidence: 92,
+          satellite: "VIIRS_SNPP",
+          acquired_at: new Date().toISOString()
+        })
+      });
+      const data = await res.json();
+      document.getElementById("verify-output").textContent = JSON.stringify(data, null, 2);
+
+      const color = data.classification === "CONFIRMED_INDUSTRIAL_ANOMALY" ? "#ef4444" : "#22c55e";
+      L.circleMarker([lat, lon], { radius: 9, color: color, fillColor: color, fillOpacity: 0.85 })
+        .addTo(markerLayer)
+        .bindPopup(`<b>${data.classification}</b><br/>Rule: ${data.rule_triggered}<br/>Suppressed: ${data.alert_suppressed}`)
+        .openPopup();
+      map.setView([lat, lon], 13);
+      refreshDashboard();
+    }
+
+    async function askSop() {
+      const query = document.getElementById("sop-query").value;
+      const res = await fetch("/api/v1/sop/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: query, top_k: 2 })
+      });
+      const data = await res.json();
+      document.getElementById("sop-output").textContent = JSON.stringify(data, null, 2);
+    }
+
+    refreshDashboard();
+  </script>
+</body>
+</html>
