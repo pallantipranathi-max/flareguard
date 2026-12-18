@@ -88,3 +88,86 @@ def test_zero_variance_baseline_fallback() -> None:
 
     assert metrics.baseline_median_frp_mw == 40.0
     assert metrics.frp_zscore > 3.5
+
+def test_persistence_filters_low_confidence_nocturnal_noise() -> None:
+    """Detections below 30% confidence are excluded from 21-day DBSCAN clustering."""
+    base_time = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+    target = ThermalHotspot(
+        id="HS-TARGET",
+        latitude=17.5325,
+        longitude=78.2645,
+        frp_mw=15.0,
+        brightness_k=320.0,
+        confidence=85,
+        satellite="VIIRS_SNPP",
+        acquired_at=base_time,
+    )
+    noisy_history = [
+        ThermalHotspot(
+            id=f"HS-NOISE-{day}",
+            latitude=17.5325,
+            longitude=78.2645,
+            frp_mw=14.0,
+            brightness_k=315.0,
+            confidence=18,
+            satellite="VIIRS_SNPP",
+            acquired_at=base_time - timedelta(days=day),
+        )
+        for day in range(1, 12)
+    ]
+
+    metrics = evaluate_temporal_persistence(
+        target=target,
+        historical_hotspots=noisy_history,
+        facility_baseline_frp_mw=12.0,
+        min_confidence=30,
+    )
+    assert metrics.persistence_ratio == 0.0
+    assert metrics.cluster_detection_count == 1
+
+
+def test_persistence_excludes_prior_confirmed_anomalies_from_baseline() -> None:
+    """Prior confirmed anomaly spikes do not inflate normal flare baseline median."""
+    base_time = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+    target = ThermalHotspot(
+        id="HS-SPIKE-2",
+        latitude=17.5325,
+        longitude=78.2645,
+        frp_mw=172.0,
+        brightness_k=370.0,
+        confidence=94,
+        satellite="VIIRS_SNPP",
+        acquired_at=base_time,
+    )
+    routine_history = [
+        ThermalHotspot(
+            id=f"HS-FLARE-{day}",
+            latitude=17.5325,
+            longitude=78.2645,
+            frp_mw=12.0 + (day % 2),
+            brightness_k=310.0,
+            confidence=85,
+            satellite="VIIRS_SNPP",
+            acquired_at=base_time - timedelta(days=day + 2),
+        )
+        for day in range(1, 5)
+    ]
+    prior_spike = ThermalHotspot(
+        id="HS-SPIKE-1",
+        latitude=17.5325,
+        longitude=78.2645,
+        frp_mw=170.0,
+        brightness_k=368.0,
+        confidence=92,
+        satellite="VIIRS_SNPP",
+        acquired_at=base_time - timedelta(hours=2),
+    )
+
+    metrics = evaluate_temporal_persistence(
+        target=target,
+        historical_hotspots=[*routine_history, prior_spike],
+        exclude_ids=frozenset({"HS-SPIKE-1"}),
+    )
+    assert metrics.baseline_median_frp_mw is not None
+    assert metrics.baseline_median_frp_mw <= 13.0
+    assert metrics.frp_zscore > 50.0
