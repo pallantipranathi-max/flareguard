@@ -31,7 +31,6 @@ def test_login_rejects_invalid_credentials(client: TestClient) -> None:
     assert non_ascii.status_code == 401
 
 
-
 def test_protected_me_endpoint_requires_token(client: TestClient) -> None:
     """Verify GET /auth/me rejects unauthenticated requests with 401 Unauthorized."""
     response = client.get("/auth/me")
