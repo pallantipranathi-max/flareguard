@@ -25,6 +25,9 @@ from app.schemas.telemetry import HotspotIngestRequest
 
 logger = logging.getLogger(__name__)
 
+# ~0.25 degrees (~27 km) SQL pre-filter window around target detection before 1.5 km DBSCAN
+BBOX_PREFILTER_DEG = 0.25
+
 SUPPRESSED_VERDICTS = frozenset(
     {
         "ROUTINE_INDUSTRIAL_FLARE",
@@ -60,11 +63,58 @@ def verify_and_persist_hotspot(
         lookback_days if lookback_days is not None else settings.PERSISTENCE_WINDOW_DAYS
     )
     min_confidence = settings.MIN_CONFIDENCE_THRESHOLD
+    acquired_utc = _ensure_utc(payload.acquired_at)
 
     facilities = list(db.scalars(select(Facility)).all())
 
+    # 0. Deduplicate identical satellite detections (satellite + timestamp + rounded coords)
+    existing_hotspot = db.scalar(
+        select(ThermalHotspot).where(
+            ThermalHotspot.satellite == payload.satellite,
+            ThermalHotspot.acquired_at == acquired_utc,
+            ThermalHotspot.latitude >= round(payload.latitude, 5) - 1e-5,
+            ThermalHotspot.latitude <= round(payload.latitude, 5) + 1e-5,
+            ThermalHotspot.longitude >= round(payload.longitude, 5) - 1e-5,
+            ThermalHotspot.longitude <= round(payload.longitude, 5) + 1e-5,
+        )
+    )
+    if existing_hotspot is not None:
+        existing_event = db.scalar(
+            select(VerificationEvent).where(VerificationEvent.hotspot_id == existing_hotspot.id)
+        )
+        if existing_event is not None:
+            spatial = evaluate_spatial_context(
+                latitude=existing_hotspot.latitude,
+                longitude=existing_hotspot.longitude,
+                facilities=facilities,
+                buffer_meters=effective_buffer_m,
+            )
+            persistence = PersistenceMetrics(
+                persistence_ratio=existing_event.persistence_ratio,
+                cluster_detection_count=1,
+                active_days_count=1,
+                lookback_days=effective_lookback_days,
+                frp_zscore=existing_event.frp_zscore,
+                baseline_median_frp_mw=(
+                    spatial.facility.expected_flare_frp_mw if spatial.facility else None
+                ),
+            )
+            decision = classify_hotspot(
+                hotspot=existing_hotspot,
+                spatial=spatial,
+                persistence=persistence,
+                min_confidence=min_confidence,
+            )
+            return PipelineVerificationOutput(
+                hotspot=existing_hotspot,
+                event=existing_event,
+                spatial=spatial,
+                persistence=persistence,
+                decision=decision,
+            )
+
     # 1. Persist incoming satellite detection
-    hotspot_id = f"HS-{uuid.uuid4().hex[:12].upper()}"
+    hotspot_id = payload.id or f"HS-{uuid.uuid4().hex[:12].upper()}"
     hotspot = ThermalHotspot(
         id=hotspot_id,
         latitude=payload.latitude,
@@ -73,7 +123,7 @@ def verify_and_persist_hotspot(
         brightness_k=payload.brightness_k,
         confidence=payload.confidence,
         satellite=payload.satellite,
-        acquired_at=_ensure_utc(payload.acquired_at),
+        acquired_at=acquired_utc,
     )
     db.add(hotspot)
     db.flush()
@@ -86,8 +136,8 @@ def verify_and_persist_hotspot(
         buffer_meters=effective_buffer_m,
     )
 
-    # 3. Stage 2: 21-day temporal persistence & MAD FRP Z-score (excluding prior anomalies)
-    window_start = _ensure_utc(hotspot.acquired_at) - timedelta(days=effective_lookback_days)
+    # 3. Stage 2: 21-day bounding-box filtered persistence & MAD FRP Z-score
+    window_start = acquired_utc - timedelta(days=effective_lookback_days)
     prior_anomaly_ids = frozenset(
         db.scalars(
             select(VerificationEvent.hotspot_id).where(
@@ -101,6 +151,10 @@ def verify_and_persist_hotspot(
                 ThermalHotspot.id != hotspot.id,
                 ThermalHotspot.acquired_at >= window_start,
                 ThermalHotspot.acquired_at <= hotspot.acquired_at,
+                ThermalHotspot.latitude >= hotspot.latitude - BBOX_PREFILTER_DEG,
+                ThermalHotspot.latitude <= hotspot.latitude + BBOX_PREFILTER_DEG,
+                ThermalHotspot.longitude >= hotspot.longitude - BBOX_PREFILTER_DEG,
+                ThermalHotspot.longitude <= hotspot.longitude + BBOX_PREFILTER_DEG,
             )
         ).all()
     )
