@@ -160,7 +160,7 @@ async def query_sop_copilot(
                 prompt_tokens = int(usage.get("prompt_tokens", prompt_tokens))
                 completion_tokens = int(usage.get("completion_tokens", len(answer.split())))
                 model_used = model_name
-        except (httpx.HTTPError, KeyError, IndexError) as exc:
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
             logger.warning("Groq LLM synthesis failed, falling back to extractive mode: %s", exc)
             answer = _format_grounded_extractive_answer(query, retrieved)
             completion_tokens = len(answer.split())
