@@ -1,11 +1,12 @@
 """
 Stage 1: Spatial Context Attribution Engine (v2 — WGS84 Geodesic Meter Projection).
 
-Evaluates whether a satellite thermal hotspot falls inside or within the exact geodesic
-safety buffer (meters) of any registered OpenStreetMap industrial facility polygon.
+Evaluates whether a satellite thermal hotspot falls inside, on the boundary of, or within
+the exact geodesic safety buffer (meters) of any registered industrial facility polygon.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 from pyproj import Geod
 from shapely import wkt
@@ -17,6 +18,12 @@ from app.db.models import Facility
 
 # WGS84 ellipsoid model for accurate geodesic distance calculations across latitudes
 _WGS84_GEOD = Geod(ellps="WGS84")
+
+
+@lru_cache(maxsize=256)
+def parse_facility_geometry(polygon_wkt: str) -> BaseGeometry:
+    """Parse and cache WKT polygon/multipolygon geometries across requests."""
+    return wkt.loads(polygon_wkt)
 
 
 @dataclass(frozen=True)
@@ -63,8 +70,8 @@ def evaluate_spatial_context(
     min_distance_m = float("inf")
 
     for facility in facilities:
-        polygon = wkt.loads(facility.polygon_wkt)
-        if polygon.contains(hotspot_point):
+        polygon = parse_facility_geometry(facility.polygon_wkt)
+        if polygon.covers(hotspot_point):
             return SpatialContext(
                 facility=facility,
                 distance_to_facility_m=0.0,
