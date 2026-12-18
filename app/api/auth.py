@@ -25,18 +25,27 @@ def reset_login_rate_limiter() -> None:
     _login_attempts_by_ip.clear()
 
 
-def _enforce_login_rate_limit(client_ip: str) -> None:
-    """Enforce a sliding-window per-IP rate limit on login attempts."""
+def _check_login_rate_limit(client_ip: str) -> None:
+    """Reject requests if client_ip has exceeded failed login attempts in the window."""
     now = time.monotonic()
-    attempts = _login_attempts_by_ip[client_ip]
+    attempts = _login_attempts_by_ip.get(client_ip)
+    if not attempts:
+        return
     while attempts and now - attempts[0] > LOGIN_RATE_LIMIT_WINDOW_SECONDS:
         attempts.popleft()
+    if not attempts:
+        _login_attempts_by_ip.pop(client_ip, None)
+        return
     if len(attempts) >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many authentication attempts. Try again in 60 seconds.",
+            detail="Too many failed authentication attempts. Try again in 60 seconds.",
         )
-    attempts.append(now)
+
+
+def _record_failed_login(client_ip: str) -> None:
+    """Record a failed login timestamp for sliding-window rate limiting."""
+    _login_attempts_by_ip[client_ip].append(time.monotonic())
 
 
 class TokenRequest(BaseModel):
@@ -80,14 +89,16 @@ def login_for_access_token(
 ) -> TokenResponse:
     """Authenticate operator credentials and issue a time-bounded JWT access token."""
     client_ip = request.client.host if request.client else "unknown"
-    _enforce_login_rate_limit(client_ip)
+    _check_login_rate_limit(client_ip)
 
     if not _verify_operator_credentials(payload.username, payload.password, settings):
+        _record_failed_login(client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid operator credentials.",
         )
 
+    _login_attempts_by_ip.pop(client_ip, None)
     token = create_access_token(subject=payload.username.strip(), settings=settings)
     return TokenResponse(access_token=token)
 
@@ -96,26 +107,3 @@ def login_for_access_token(
 def read_current_operator(current_user: str = Depends(verify_access_token)) -> dict[str, str]:
     """Verify a Bearer JWT token and return the authenticated operator identity."""
     return {"operator": current_user, "status": "authenticated"}
-
-
-def _check_login_rate_limit(client_ip: str) -> None:
-    """Reject requests if client_ip has exceeded failed login attempts in the window."""
-    now = time.monotonic()
-    attempts = _login_attempts_by_ip.get(client_ip)
-    if not attempts:
-        return
-    while attempts and now - attempts[0] > LOGIN_RATE_LIMIT_WINDOW_SECONDS:
-        attempts.popleft()
-    if not attempts:
-        _login_attempts_by_ip.pop(client_ip, None)
-        return
-    if len(attempts) >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed authentication attempts. Try again in 60 seconds.",
-        )
-
-
-def _record_failed_login(client_ip: str) -> None:
-    """Record a failed login timestamp for sliding-window rate limiting."""
-    _login_attempts_by_ip[client_ip].append(time.monotonic())

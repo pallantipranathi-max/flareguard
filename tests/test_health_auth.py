@@ -90,11 +90,17 @@ def test_token_without_exp_claim_is_rejected(client: TestClient) -> None:
 
 
 def test_security_headers_and_login_rate_limit(client: TestClient) -> None:
-    """Verify HTTP security headers are attached and /auth/token rate-limits brute force."""
+    """Verify HTTP security headers, unlimited valid logins, and failed-login rate limit."""
     health_res = client.get("/health")
     assert health_res.headers["x-frame-options"] == "DENY"
     assert health_res.headers["x-content-type-options"] == "nosniff"
     assert "content-security-policy" in health_res.headers
+
+    for _ in range(12):
+        ok = client.post(
+            "/auth/token", json={"username": "ndma_officer", "password": "securepassword123"}
+        )
+        assert ok.status_code == 200
 
     for _ in range(10):
         client.post("/auth/token", json={"username": "ndma_officer", "password": "wrong-password"})
