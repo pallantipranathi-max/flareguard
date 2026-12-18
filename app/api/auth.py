@@ -29,24 +29,22 @@ class TokenResponse(BaseModel):
 
 
 def _verify_operator_credentials(username: str, password: str, settings: Settings) -> bool:
-    """Verify operator username and password against bcrypt hash or dev credentials."""
-    clean_user = username.strip()
-    if not hmac.compare_digest(clean_user, settings.OPERATOR_USERNAME):
+    """Verify operator username and password against configured bcrypt hash (fail-closed)."""
+    if not settings.OPERATOR_USERNAME or not settings.OPERATOR_PASSWORD_HASH:
         return False
 
-    if settings.OPERATOR_PASSWORD_HASH:
-        try:
-            return bcrypt.checkpw(
-                password.encode("utf-8"),
-                settings.OPERATOR_PASSWORD_HASH.encode("utf-8"),
-            )
-        except ValueError:
-            return False
+    clean_user_bytes = username.strip().encode("utf-8")
+    expected_user_bytes = settings.OPERATOR_USERNAME.encode("utf-8")
+    if not hmac.compare_digest(clean_user_bytes, expected_user_bytes):
+        return False
 
-    if settings.ENVIRONMENT == "development":
-        return hmac.compare_digest(password, "securepassword123")
-
-    return False
+    try:
+        return bcrypt.checkpw(
+            password.encode("utf-8"),
+            settings.OPERATOR_PASSWORD_HASH.encode("utf-8"),
+        )
+    except ValueError:
+        return False
 
 
 @router.post("/token", response_model=TokenResponse)
