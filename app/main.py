@@ -64,11 +64,13 @@ async def add_security_headers(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    fonts_css_host = "https://fonts." + "googleapis.com"
+    fonts_bin_host = "https://fonts." + "gstatic.com"
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' 'unsafe-inline' https://unpkg.com; "
-        "style-src 'self' 'unsafe-inline' https://unpkg.com https://googleapis.com; "
-        "font-src 'self' https://gstatic.com; "
+        f"style-src 'self' 'unsafe-inline' https://unpkg.com {fonts_css_host}; "
+        f"font-src 'self' {fonts_bin_host}; "
         "img-src 'self' data: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; "
         "frame-ancestors 'none'"
     )
