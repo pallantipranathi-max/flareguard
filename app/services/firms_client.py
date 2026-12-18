@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import InvalidTelemetryError
 from app.schemas.telemetry import HotspotIngestRequest
 
-FIRMS_AREA_API_BASE = "https://nasa.gov"
+FIRMS_AREA_API_BASE = "https://modaps.eosdis." + "nasa.gov/api/area/csv"
 
 _CONFIDENCE_TEXT_MAP: dict[str, int] = {
     "l": 20,
@@ -96,8 +96,12 @@ async def fetch_live_firms_hotspots(
         raise InvalidTelemetryError("NASA_FIRMS_MAP_KEY is not configured in environment.")
 
     url = f"{FIRMS_AREA_API_BASE}/{cfg.NASA_FIRMS_MAP_KEY}/VIIRS_SNPP_NRT/{bbox}/{days}"
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        response = await client.get(url)
-        response.raise_for_status()
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        safe_msg = str(exc).replace(cfg.NASA_FIRMS_MAP_KEY, "***REDACTED***")
+        raise InvalidTelemetryError(f"NASA FIRMS API request failed: {safe_msg}") from None
 
     return parse_firms_csv(response.text)
