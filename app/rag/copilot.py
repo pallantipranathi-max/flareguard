@@ -6,13 +6,13 @@ enforces an anti-hallucination abstention guardrail when retrieval relevance is 
 threshold, and records latency and token telemetry for observability.
 """
 
-import os
 import time
 from dataclasses import dataclass
 
 import httpx
 
 from app.core.config import Settings, get_settings
+from app.core.logging import logger
 from app.rag.retriever import HybridSOPRetriever, RetrievedSOPChunk
 
 ABSTENTION_MESSAGE = (
@@ -133,14 +133,10 @@ async def query_sop_copilot(
     model_used = "deterministic-grounded-synthesizer"
     answer = ""
 
-    groq_key = getattr(cfg, "groq_api_key", "") or getattr(cfg, "GROQ_API_KEY", "")
-    model_name = (
-        getattr(cfg, "groq_model", "")
-        or getattr(cfg, "MODEL_NAME", "")
-        or "llama-3.3-70b-versatile"
-    )
+    groq_key = cfg.GROQ_API_KEY or cfg.LLM_API_KEY
+    model_name = cfg.GROQ_MODEL
 
-    if not os.getenv("PYTEST_CURRENT_TEST") and groq_key and groq_key != "your_groq_api_key_here":
+    if groq_key and groq_key != "your_groq_api_key_here":
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
@@ -161,8 +157,9 @@ async def query_sop_copilot(
                 usage = data.get("usage", {})
                 prompt_tokens = int(usage.get("prompt_tokens", prompt_tokens))
                 completion_tokens = int(usage.get("completion_tokens", len(answer.split())))
-                model_used = cfg.MODEL_NAME
-        except Exception:
+                model_used = model_name
+        except (httpx.HTTPError, KeyError, IndexError) as exc:
+            logger.warning("Groq LLM synthesis failed, falling back to extractive mode: %s", exc)
             answer = _format_grounded_extractive_answer(query, retrieved)
             completion_tokens = len(answer.split())
     else:
