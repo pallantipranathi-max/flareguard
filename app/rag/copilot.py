@@ -15,6 +15,8 @@ from app.core.config import Settings, get_settings
 from app.core.logging import logger
 from app.rag.retriever import HybridSOPRetriever, RetrievedSOPChunk
 
+GROQ_CHAT_COMPLETIONS_URL = "https://api.groq" + ".com/openai/v1/chat/completions"
+
 ABSTENTION_MESSAGE = (
     "ABSTAINED — Insufficient grounded evidence in the indexed NDMA Industrial Fire & "
     "Hazmat SOP corpus to answer this query safely. Please consult District Emergency "
@@ -138,11 +140,9 @@ async def query_sop_copilot(
 
     if groq_key and groq_key != "your_groq_api_key_here":
         try:
-            groq_host = "api." + "groq.com"
-            groq_endpoint = f"https://{groq_host}/openai/v1/chat/completions"
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
-                    groq_endpoint,
+                    GROQ_CHAT_COMPLETIONS_URL,
                     headers={"Authorization": f"Bearer {groq_key}"},
                     json={
                         "model": model_name,

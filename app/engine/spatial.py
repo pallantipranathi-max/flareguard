@@ -1,8 +1,9 @@
 """
-Stage 1: Spatial Context Attribution Engine (v2 — WGS84 Geodesic Meter Projection).
+Stage 1: Spatial Context Attribution Engine (v2 — Planar Nearest-Point + WGS84 Distance).
 
 Evaluates whether a satellite thermal hotspot falls inside, on the boundary of, or within
-the exact geodesic safety buffer (meters) of any registered industrial facility polygon.
+the safety buffer (meters) of any registered industrial facility polygon using planar
+nearest-point projection followed by WGS84 ellipsoid geodesic distance measurement.
 """
 
 from dataclasses import dataclass
