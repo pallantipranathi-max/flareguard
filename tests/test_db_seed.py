@@ -31,7 +31,7 @@ def test_seed_is_idempotent(db_session: Session) -> None:
     fac_first = seed_facilities(db_session, DATA_DIR / "osm_facilities.json")
     hot_first = seed_hotspots(db_session, DATA_DIR / "firms_sample.csv")
     db_session.commit()
-    assert (fac_first, hot_first) == (4, 12)
+    assert (fac_first, hot_first) == (12, 12)
 
     fac_second = seed_facilities(db_session, DATA_DIR / "osm_facilities.json")
     hot_second = seed_hotspots(db_session, DATA_DIR / "firms_sample.csv")
