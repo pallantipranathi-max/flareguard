@@ -73,3 +73,33 @@ def test_cors_rejects_unlisted_origin(client: TestClient) -> None:
         },
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_token_without_exp_claim_is_rejected(client: TestClient) -> None:
+    """Verify tokens lacking an exp claim are rejected with 401 Unauthorized."""
+    import jwt
+
+    from app.core.config import get_settings
+
+    cfg = get_settings()
+    no_exp_token = jwt.encode(
+        {"sub": "ndma_officer"}, cfg.JWT_SECRET_KEY, algorithm=cfg.JWT_ALGORITHM
+    )
+    res = client.get("/auth/me", headers={"Authorization": f"Bearer {no_exp_token}"})
+    assert res.status_code == 401
+
+
+def test_security_headers_and_login_rate_limit(client: TestClient) -> None:
+    """Verify HTTP security headers are attached and /auth/token rate-limits brute force."""
+    health_res = client.get("/health")
+    assert health_res.headers["x-frame-options"] == "DENY"
+    assert health_res.headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy" in health_res.headers
+
+    for _ in range(10):
+        client.post("/auth/token", json={"username": "ndma_officer", "password": "wrong-password"})
+
+    blocked = client.post(
+        "/auth/token", json={"username": "ndma_officer", "password": "wrong-password"}
+    )
+    assert blocked.status_code == 429

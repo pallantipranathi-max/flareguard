@@ -8,6 +8,7 @@ import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.auth import reset_login_rate_limiter
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.main import app
@@ -23,6 +24,7 @@ def configure_test_operator(monkeypatch: pytest.MonkeyPatch) -> Generator[None, 
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
+    reset_login_rate_limiter()
 
 
 @pytest.fixture(scope="module")

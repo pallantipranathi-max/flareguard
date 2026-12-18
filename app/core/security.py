@@ -51,6 +51,7 @@ def verify_access_token(
             credentials.credentials,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
         )
         subject: str | None = payload.get("sub")
         if subject is None:

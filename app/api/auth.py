@@ -3,15 +3,40 @@ JWT authentication endpoints for disaster-response operators and telemetry clien
 """
 
 import hmac
+import time
+from collections import defaultdict, deque
 
 import bcrypt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
 from app.core.security import create_access_token, verify_access_token
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 10
+LOGIN_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_login_attempts_by_ip: dict[str, deque[float]] = defaultdict(deque)
+
+
+def reset_login_rate_limiter() -> None:
+    """Clear in-memory login attempt counters (used by test fixtures)."""
+    _login_attempts_by_ip.clear()
+
+
+def _enforce_login_rate_limit(client_ip: str) -> None:
+    """Enforce a sliding-window per-IP rate limit on login attempts."""
+    now = time.monotonic()
+    attempts = _login_attempts_by_ip[client_ip]
+    while attempts and now - attempts[0] > LOGIN_RATE_LIMIT_WINDOW_SECONDS:
+        attempts.popleft()
+    if len(attempts) >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many authentication attempts. Try again in 60 seconds.",
+        )
+    attempts.append(now)
 
 
 class TokenRequest(BaseModel):
@@ -50,9 +75,13 @@ def _verify_operator_credentials(username: str, password: str, settings: Setting
 @router.post("/token", response_model=TokenResponse)
 def login_for_access_token(
     payload: TokenRequest,
+    request: Request,
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     """Authenticate operator credentials and issue a time-bounded JWT access token."""
+    client_ip = request.client.host if request.client else "unknown"
+    _enforce_login_rate_limit(client_ip)
+
     if not _verify_operator_credentials(payload.username, payload.password, settings):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
