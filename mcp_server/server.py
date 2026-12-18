@@ -32,6 +32,7 @@ from data.seed import DATA_DIR, seed_facilities
 
 mcp = MCPServer("FlareGuard-ThermoVerify")
 
+
 def _open_initialized_session():
     """Ensure core tables and baseline facilities exist before serving MCP calls."""
     db = SessionLocal()
