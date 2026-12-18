@@ -98,3 +98,37 @@ def test_pipeline_suppresses_araku_non_industrial_wildfire(seeded_db: Session) -
     assert output.event.classification == "NON_INDUSTRIAL_WILDFIRE_OR_NOISE"
     assert output.event.alert_suppressed is True
     assert output.event.rule_triggered == "RULE_04_OUTSIDE_INDUSTRIAL_ZONE"
+
+
+def test_pipeline_ignores_colliding_client_hotspot_ids(seeded_db: Session) -> None:
+    """Reusing a client-supplied ID for a distinct detection never raises IntegrityError."""
+    from app.engine.pipeline import verify_and_persist_hotspot
+    from app.schemas.telemetry import HotspotIngestRequest
+
+    first = verify_and_persist_hotspot(
+        db=seeded_db,
+        payload=HotspotIngestRequest(
+            id="CLIENT-CUSTOM-001",
+            latitude=17.5325,
+            longitude=78.2645,
+            frp_mw=165.0,
+            brightness_k=365.0,
+            confidence=90,
+            satellite="VIIRS_SNPP",
+            acquired_at="2026-12-18T10:00:00Z",
+        ),
+    )
+    second = verify_and_persist_hotspot(
+        db=seeded_db,
+        payload=HotspotIngestRequest(
+            id="CLIENT-CUSTOM-001",
+            latitude=22.3620,
+            longitude=69.8650,
+            frp_mw=45.0,
+            brightness_k=325.0,
+            confidence=88,
+            satellite="VIIRS_SNPP",
+            acquired_at="2026-12-18T11:00:00Z",
+        ),
+    )
+    assert first.hotspot.id != second.hotspot.id

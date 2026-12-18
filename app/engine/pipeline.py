@@ -114,7 +114,7 @@ def verify_and_persist_hotspot(
             )
 
     # 1. Persist incoming satellite detection
-    hotspot_id = payload.id or f"HS-{uuid.uuid4().hex[:12].upper()}"
+    hotspot_id = f"HS-{uuid.uuid4().hex[:12].upper()}"
     hotspot = ThermalHotspot(
         id=hotspot_id,
         latitude=payload.latitude,
