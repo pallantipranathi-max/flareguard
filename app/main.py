@@ -5,9 +5,6 @@ Configures application lifespan events, CORS middleware, domain exception handle
 and core REST API routers.
 """
 
-from app.db.base import Base
-from app.db.session import engine
-
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -20,6 +17,8 @@ from app.api.verification import router as verification_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import logger
+from app.db.base import Base
+from app.db.session import engine
 from app.ui.dashboard import router as dashboard_router
 
 settings = get_settings()
