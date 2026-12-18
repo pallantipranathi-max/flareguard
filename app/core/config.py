@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    OPERATOR_USERNAME: str = "ndma_officer"
+    OPERATOR_USERNAME: str = ""
     OPERATOR_PASSWORD_HASH: str = ""
 
     CORS_ORIGINS: list[str] = ["http://127.0.0.1:8000", "http://localhost:8000"]

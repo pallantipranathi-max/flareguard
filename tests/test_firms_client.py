@@ -80,3 +80,34 @@ def test_fetch_live_firms_hotspots_mocked(monkeypatch: pytest.MonkeyPatch) -> No
     assert hotspots[0].latitude == 22.3450
     assert hotspots[0].frp_mw == 145.0
     assert hotspots[0].confidence == 90
+
+
+@pytest.mark.anyio
+async def test_fetch_live_firms_hotspots_redacts_api_key_on_http_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify HTTP failures redact NASA_FIRMS_MAP_KEY from raised error messages."""
+    import httpx
+
+    from app.core.config import Settings
+    from app.core.exceptions import InvalidTelemetryError
+    from app.services.firms_client import fetch_live_firms_hotspots
+
+    def _fail_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, request=request)
+
+    transport = httpx.MockTransport(_fail_handler)
+    orig_client = httpx.AsyncClient
+
+    def _patched_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return orig_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _patched_client)
+    cfg = Settings(NASA_FIRMS_MAP_KEY="secret_firms_key_98765")
+
+    with pytest.raises(InvalidTelemetryError) as exc_info:
+        await fetch_live_firms_hotspots(settings=cfg)
+
+    assert "secret_firms_key_98765" not in str(exc_info.value)
+    assert "***REDACTED***" in str(exc_info.value)
