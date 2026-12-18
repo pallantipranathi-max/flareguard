@@ -38,5 +38,85 @@
     "centroid_lon": 82.7065,
     "polygon_wkt": "POLYGON((82.6990 24.0980, 82.7140 24.0980, 82.7140 24.1090, 82.6990 24.1090, 82.6990 24.0980))",
     "expected_flare_frp_mw": 20.0
+  },
+  {
+    "id": "DEMO-ZONE-PARADEEP",
+    "name": "Paradeep Refinery & Port Industrial Zone",
+    "facility_type": "refinery",
+    "region": "Jagatsinghpur, Odisha",
+    "centroid_lat": 20.2640,
+    "centroid_lon": 86.6120,
+    "polygon_wkt": "POLYGON((86.6040 20.2570, 86.6200 20.2570, 86.6200 20.2710, 86.6040 20.2710, 86.6040 20.2570))",
+    "expected_flare_frp_mw": 19.0
+  },
+  {
+    "id": "DEMO-ZONE-PANIPAT",
+    "name": "Panipat Refinery & Petrochemical Complex",
+    "facility_type": "refinery",
+    "region": "Panipat, Haryana",
+    "centroid_lat": 29.4680,
+    "centroid_lon": 76.8720,
+    "polygon_wkt": "POLYGON((76.8630 29.4610, 76.8810 29.4610, 76.8810 29.4750, 76.8630 29.4750, 76.8630 29.4610))",
+    "expected_flare_frp_mw": 17.5
+  },
+  {
+    "id": "DEMO-ZONE-ANKLESHWAR",
+    "name": "Ankleshwar GIDC Chemical Estate",
+    "facility_type": "chemical_plant",
+    "region": "Bharuch, Gujarat",
+    "centroid_lat": 21.6220,
+    "centroid_lon": 73.0250,
+    "polygon_wkt": "POLYGON((73.0160 21.6150, 73.0340 21.6150, 73.0340 21.6290, 73.0160 21.6290, 73.0160 21.6150))",
+    "expected_flare_frp_mw": 11.5
+  },
+  {
+    "id": "DEMO-ZONE-KORBA",
+    "name": "Korba Super Thermal Power Hub",
+    "facility_type": "thermal_power",
+    "region": "Korba, Chhattisgarh",
+    "centroid_lat": 22.3850,
+    "centroid_lon": 82.6810,
+    "polygon_wkt": "POLYGON((82.6730 22.3780, 82.6890 22.3780, 82.6890 22.3920, 82.6730 22.3920, 82.6730 22.3780))",
+    "expected_flare_frp_mw": 21.0
+  },
+  {
+    "id": "DEMO-ZONE-HALDIA",
+    "name": "Haldia Petrochemicals & Dock Complex",
+    "facility_type": "petrochemical",
+    "region": "Purba Medinipur, West Bengal",
+    "centroid_lat": 22.0580,
+    "centroid_lon": 88.0820,
+    "polygon_wkt": "POLYGON((88.0740 22.0510, 88.0900 22.0510, 88.0900 22.0650, 88.0740 22.0650, 88.0740 22.0510))",
+    "expected_flare_frp_mw": 16.5
+  },
+  {
+    "id": "DEMO-ZONE-DAHEJ",
+    "name": "Dahej PCPIR Chemical & LNG Terminal",
+    "facility_type": "petrochemical",
+    "region": "Bharuch, Gujarat",
+    "centroid_lat": 21.7120,
+    "centroid_lon": 72.5780,
+    "polygon_wkt": "POLYGON((72.5690 21.7050, 72.5870 72.5870, 72.5870 21.7190, 72.5690 21.7190, 72.5690 21.7050))",
+    "expected_flare_frp_mw": 15.0
+  },
+  {
+    "id": "DEMO-ZONE-MANALI",
+    "name": "Manali Petrochemical & Refining Corridor",
+    "facility_type": "refinery",
+    "region": "Chennai, Tamil Nadu",
+    "centroid_lat": 13.1650,
+    "centroid_lon": 80.2620,
+    "polygon_wkt": "POLYGON((80.2550 13.1590, 80.2690 13.1590, 80.2690 13.1710, 80.2550 13.1710, 80.2550 13.1590))",
+    "expected_flare_frp_mw": 16.0
+  },
+  {
+    "id": "DEMO-ZONE-ROURKELA",
+    "name": "Rourkela Integrated Steel Plant",
+    "facility_type": "steel_plant",
+    "region": "Sundargarh, Odisha",
+    "centroid_lat": 22.2280,
+    "centroid_lon": 84.8640,
+    "polygon_wkt": "POLYGON((84.8550 22.2210, 84.8730 22.2210, 84.8730 22.2350, 84.8550 22.2350, 84.8550 22.2210))",
+    "expected_flare_frp_mw": 22.5
   }
 ]
