@@ -141,3 +141,48 @@ def test_classify_hotspot_decision_matrix(
     assert decision.rule_id == expected_rule_id
     assert 0.0 < decision.confidence_score <= 1.0
     assert len(decision.rationale) > 15
+
+def test_classifier_gates_low_confidence_sensor_artifacts() -> None:
+    """Low-confidence (<30%) high-FRP glitch returns UNVERIFIED_LOW_CONFIDENCE."""
+    fac = Facility(
+        id="OSM-HYD-PATANCHERU",
+        name="Patancheru IDA Chemical & Pharma Cluster",
+        facility_type="chemical_plant",
+        region="Hyderabad, Telangana",
+        centroid_lat=17.5325,
+        centroid_lon=78.2645,
+        polygon_wkt=(
+            "POLYGON((78.2580 17.5270, 78.2710 17.5270, "
+            "78.2710 17.5380, 78.2580 17.5380, 78.2580 17.5270))"
+        ),
+        expected_flare_frp_mw=12.0,
+    )
+    noisy_target = ThermalHotspot(
+        id="HS-GLINT",
+        latitude=17.5325,
+        longitude=78.2645,
+        frp_mw=180.0,
+        brightness_k=380.0,
+        confidence=15,
+        satellite="VIIRS_SNPP",
+        acquired_at=datetime(2026, 12, 18, 12, 0, tzinfo=UTC),
+    )
+    spatial = SpatialContext(
+        facility=fac,
+        distance_to_facility_m=0.0,
+        is_inside_polygon=True,
+        is_within_safety_buffer=True,
+    )
+    persistence = PersistenceMetrics(
+        persistence_ratio=0.0,
+        cluster_detection_count=1,
+        active_days_count=1,
+        lookback_days=21,
+        frp_zscore=8.5,
+        baseline_median_frp_mw=12.0,
+    )
+    decision = classify_hotspot(noisy_target, spatial, persistence, min_confidence=30)
+
+    assert decision.verdict == "UNVERIFIED_LOW_CONFIDENCE"
+    assert decision.rule_id == "RULE_00_LOW_CONFIDENCE_NOISE"
+
