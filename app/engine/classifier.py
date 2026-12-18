@@ -1,5 +1,5 @@
 """
-Stage 3: Deterministic 4-Class Industrial Fire Rule Engine (app/engine/classifier.py).
+Stage 3: Deterministic Industrial Fire Rule Engine (app/engine/classifier.py).
 
 Combines Stage 1 spatial attribution and Stage 2 temporal persistence / MAD FRP Z-score
 into an auditable, deterministic classification verdict with explicit rule IDs and rationale.
@@ -10,6 +10,14 @@ from dataclasses import dataclass
 from app.db.models import ThermalHotspot
 from app.engine.persistence import PersistenceMetrics
 from app.engine.spatial import SpatialContext
+
+VERDICTS: tuple[str, ...] = (
+    "CONFIRMED_INDUSTRIAL_ANOMALY",
+    "ROUTINE_INDUSTRIAL_FLARE",
+    "BUFFER_ZONE_WATCH",
+    "NON_INDUSTRIAL_WILDFIRE_OR_NOISE",
+    "UNVERIFIED_LOW_CONFIDENCE",
+)
 
 
 @dataclass(frozen=True)
@@ -27,8 +35,22 @@ def classify_hotspot(
     hotspot: ThermalHotspot,
     spatial: SpatialContext,
     persistence: PersistenceMetrics,
+    min_confidence: int = 30,
 ) -> ClassificationDecision:
-    """Classify a thermal hotspot into one of four deterministic operational verdicts."""
+    """Classify a thermal hotspot into deterministic operational verdicts."""
+    # Rule 0: Guardrail against noisy nocturnal single-pixel sensor artifacts (<30% confidence)
+    if hotspot.confidence < min_confidence:
+        return ClassificationDecision(
+            verdict="UNVERIFIED_LOW_CONFIDENCE",
+            severity="LOW",
+            confidence_score=round(hotspot.confidence / 100.0, 2),
+            rule_id="RULE_00_LOW_CONFIDENCE_NOISE",
+            rationale=(
+                f"Satellite detection confidence ({hotspot.confidence}%) is below the "
+                f"{min_confidence}% operational threshold; awaiting secondary pass."
+            ),
+        )
+
     # Rule 4: Outside all registered industrial polygons and 500m safety buffers
     if not spatial.is_within_safety_buffer or spatial.facility is None:
         distance_note = (
