@@ -9,11 +9,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ClassificationType(StrEnum):
-    """Deterministic 4-class verification outcomes for thermal hotspots."""
+    """Deterministic operational verification outcomes for thermal hotspots."""
 
-    CRITICAL_INDUSTRIAL_FIRE = "CRITICAL_INDUSTRIAL_FIRE"
-    ROUTINE_PERSISTENT_FLARE = "ROUTINE_PERSISTENT_FLARE"
-    WILDFIRE_OR_BIOMASS_BURN = "WILDFIRE_OR_BIOMASS_BURN"
+    CONFIRMED_INDUSTRIAL_ANOMALY = "CONFIRMED_INDUSTRIAL_ANOMALY"
+    ROUTINE_INDUSTRIAL_FLARE = "ROUTINE_INDUSTRIAL_FLARE"
+    BUFFER_ZONE_WATCH = "BUFFER_ZONE_WATCH"
+    NON_INDUSTRIAL_WILDFIRE_OR_NOISE = "NON_INDUSTRIAL_WILDFIRE_OR_NOISE"
     UNVERIFIED_LOW_CONFIDENCE = "UNVERIFIED_LOW_CONFIDENCE"
 
 
