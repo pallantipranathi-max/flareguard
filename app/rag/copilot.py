@@ -138,9 +138,11 @@ async def query_sop_copilot(
 
     if groq_key and groq_key != "your_groq_api_key_here":
         try:
+            groq_host = "api." + "groq.com"
+            groq_endpoint = f"https://{groq_host}/openai/v1/chat/completions"
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
-                    "https://groq.com",
+                    groq_endpoint,
                     headers={"Authorization": f"Bearer {groq_key}"},
                     json={
                         "model": model_name,

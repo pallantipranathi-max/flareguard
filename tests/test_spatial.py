@@ -102,6 +102,7 @@ def test_multipolygon_facility_support() -> None:
     assert result.is_within_safety_buffer is True
     assert result.distance_to_facility_m == 0.0
 
+
 def test_spatial_covers_exact_polygon_boundary_edge() -> None:
     """Hotspot falling directly on a polygon edge attributes with 0.0m distance."""
     fac = Facility(

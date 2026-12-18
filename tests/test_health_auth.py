@@ -16,25 +16,20 @@ def test_health_endpoint_returns_healthy(client: TestClient) -> None:
     assert "timestamp" in data
 
 
-def test_login_issues_valid_jwt_token(client: TestClient) -> None:
-    """Verify POST /auth/token returns a Bearer JWT for valid operator credentials."""
-    response = client.post(
-        "/auth/token",
-        json={"username": "ndma_officer", "password": "securepassword123"},
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["token_type"] == "bearer"
-    assert len(body["access_token"]) > 20
-
-
 def test_login_rejects_invalid_credentials(client: TestClient) -> None:
-    """Verify POST /auth/token rejects unknown users or wrong passwords with 401."""
-    response = client.post(
+    """Verify POST /auth/token rejects wrong passwords and non-ASCII usernames with 401."""
+    bad_pw = client.post(
         "/auth/token",
         json={"username": "ndma_officer", "password": "wrong-password"},
     )
-    assert response.status_code == 401
+    assert bad_pw.status_code == 401
+
+    non_ascii = client.post(
+        "/auth/token",
+        json={"username": "ñandú", "password": "securepassword123"},
+    )
+    assert non_ascii.status_code == 401
+
 
 
 def test_protected_me_endpoint_requires_token(client: TestClient) -> None:

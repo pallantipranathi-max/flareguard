@@ -142,6 +142,7 @@ def test_classify_hotspot_decision_matrix(
     assert 0.0 < decision.confidence_score <= 1.0
     assert len(decision.rationale) > 15
 
+
 def test_classifier_gates_low_confidence_sensor_artifacts() -> None:
     """Low-confidence (<30%) high-FRP glitch returns UNVERIFIED_LOW_CONFIDENCE."""
     fac = Facility(
@@ -185,4 +186,3 @@ def test_classifier_gates_low_confidence_sensor_artifacts() -> None:
 
     assert decision.verdict == "UNVERIFIED_LOW_CONFIDENCE"
     assert decision.rule_id == "RULE_00_LOW_CONFIDENCE_NOISE"
-

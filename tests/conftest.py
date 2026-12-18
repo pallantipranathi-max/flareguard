@@ -4,11 +4,25 @@ Shared pytest fixtures for ThermoVerify AI (FlareGuard) unit and API integration
 
 from collections.abc import Generator
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.core.security import create_access_token
 from app.main import app
+
+_TEST_PASSWORD_HASH = bcrypt.hashpw(b"securepassword123", bcrypt.gensalt()).decode("utf-8")
+
+
+@pytest.fixture(autouse=True)
+def configure_test_operator(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Configure a valid bcrypt operator hash for isolated pytest execution."""
+    monkeypatch.setenv("OPERATOR_USERNAME", "ndma_officer")
+    monkeypatch.setenv("OPERATOR_PASSWORD_HASH", _TEST_PASSWORD_HASH)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture(scope="module")

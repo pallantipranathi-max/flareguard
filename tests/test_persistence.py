@@ -89,6 +89,7 @@ def test_zero_variance_baseline_fallback() -> None:
     assert metrics.baseline_median_frp_mw == 40.0
     assert metrics.frp_zscore > 3.5
 
+
 def test_persistence_filters_low_confidence_nocturnal_noise() -> None:
     """Detections below 30% confidence are excluded from 21-day DBSCAN clustering."""
     base_time = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
