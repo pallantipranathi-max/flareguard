@@ -101,3 +101,24 @@ def test_multipolygon_facility_support() -> None:
     assert result.is_inside_polygon is True
     assert result.is_within_safety_buffer is True
     assert result.distance_to_facility_m == 0.0
+
+def test_spatial_covers_exact_polygon_boundary_edge() -> None:
+    """Hotspot falling directly on a polygon edge attributes with 0.0m distance."""
+    fac = Facility(
+        id="OSM-HYD-PATANCHERU",
+        name="Patancheru IDA Chemical & Pharma Cluster",
+        facility_type="chemical_plant",
+        region="Hyderabad, Telangana",
+        centroid_lat=17.5325,
+        centroid_lon=78.2645,
+        polygon_wkt=(
+            "POLYGON((78.2580 17.5270, 78.2710 17.5270, "
+            "78.2710 17.5380, 78.2580 17.5380, 78.2580 17.5270))"
+        ),
+        expected_flare_frp_mw=12.0,
+    )
+    ctx = evaluate_spatial_context(latitude=17.5270, longitude=78.2645, facilities=[fac])
+    assert ctx.facility is not None
+    assert ctx.facility.id == "OSM-HYD-PATANCHERU"
+    assert ctx.is_inside_polygon is True
+    assert ctx.distance_to_facility_m == 0.0
