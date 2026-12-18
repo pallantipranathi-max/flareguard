@@ -31,7 +31,6 @@ def test_login_rejects_invalid_credentials(client: TestClient) -> None:
     assert non_ascii.status_code == 401
 
 
-
 def test_protected_me_endpoint_requires_token(client: TestClient) -> None:
     """Verify GET /auth/me rejects unauthenticated requests with 401 Unauthorized."""
     response = client.get("/auth/me")
@@ -48,3 +47,29 @@ def test_protected_me_endpoint_accepts_valid_token(
         "operator": "ndma_operator_test",
         "status": "authenticated",
     }
+
+
+def test_production_rejects_default_jwt_secret() -> None:
+    """Verify non-development environments refuse default or short JWT secrets."""
+    import pytest
+
+    from app.core.config import Settings
+
+    insecure_cfg = Settings(
+        ENVIRONMENT="production",
+        JWT_SECRET_KEY="dev-insecure-secret-change-in-production",
+    )
+    with pytest.raises(RuntimeError, match="Insecure JWT_SECRET_KEY"):
+        insecure_cfg.validate_for_environment()
+
+
+def test_cors_rejects_unlisted_origin(client: TestClient) -> None:
+    """Verify CORS preflight does not reflect unlisted origins."""
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "https://evil.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert "access-control-allow-origin" not in response.headers

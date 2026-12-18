@@ -25,14 +25,16 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage startup and shutdown lifecycle hooks for the FlareGuard server."""
+    active_settings = get_settings()
+    active_settings.validate_for_environment()
     logger.info(
         "Starting %s v%s [%s]",
-        settings.APP_NAME,
-        settings.APP_VERSION,
-        settings.ENVIRONMENT,
+        active_settings.APP_NAME,
+        active_settings.APP_VERSION,
+        active_settings.ENVIRONMENT,
     )
     yield
-    logger.info("Shutting down %s cleanly.", settings.APP_NAME)
+    logger.info("Shutting down %s cleanly.", active_settings.APP_NAME)
 
 
 app = FastAPI(
@@ -48,11 +50,12 @@ app = FastAPI(
 # Enable CORS for local GIS dashboard and external client testing
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
 
 # Register centralized JSON error handlers for domain exceptions
 register_exception_handlers(app)

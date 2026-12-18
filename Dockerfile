@@ -19,10 +19,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update && apt-get install -y --no-install-recommends libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /build/wheels /wheels
-RUN pip install --no-cache /wheels/*
+    COPY --from=builder /build/wheels /wheels
+RUN pip install --no-cache /wheels/* \
+    && useradd --create-home --shell /bin/bash app
 
-COPY . .
+COPY --chown=app:app . .
+USER app
 
 EXPOSE 8000
 CMD ["sh", "-c", "alembic upgrade head && python -m data.seed && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+
