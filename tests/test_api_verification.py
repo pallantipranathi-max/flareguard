@@ -63,10 +63,13 @@ def api_client() -> Generator[TestClient, None, None]:
         Base.metadata.drop_all(bind=engine)
 
 
-def test_verify_single_hotspot_and_attach_sop_guidance(api_client: TestClient) -> None:
+def test_verify_single_hotspot_and_attach_sop_guidance(
+    api_client: TestClient, auth_headers: dict[str, str]
+) -> None:
     """Verify POST /api/v1/verify flags Patancheru anomaly and attaches NDMA SOP citations."""
     res = api_client.post(
         "/api/v1/verify?include_sop=true",
+        headers=auth_headers,
         json={
             "latitude": 17.5325,
             "longitude": 78.2645,
@@ -86,10 +89,13 @@ def test_verify_single_hotspot_and_attach_sop_guidance(api_client: TestClient) -
     assert len(body["sop_copilot"]["citations"]) >= 1
 
 
-def test_batch_verify_facilities_geojson_and_stats(api_client: TestClient) -> None:
+def test_batch_verify_facilities_geojson_and_stats(
+    api_client: TestClient, auth_headers: dict[str, str]
+) -> None:
     """Verify /verify/batch, /facilities GeoJSON, /hotspots, and /stats work together."""
     batch_res = api_client.post(
         "/api/v1/verify/batch",
+        headers=auth_headers,
         json={
             "include_sop_for_anomalies": False,
             "hotspots": [
@@ -120,17 +126,27 @@ def test_batch_verify_facilities_geojson_and_stats(api_client: TestClient) -> No
     assert batch_body["confirmed_anomalies"] == 1
     assert batch_body["suppressed_count"] == 1
 
-    geojson_res = api_client.get("/api/v1/facilities")
+    geojson_res = api_client.get("/api/v1/facilities", headers=auth_headers)
     assert geojson_res.status_code == 200
     geojson = geojson_res.json()
     assert geojson["type"] == "FeatureCollection"
     assert len(geojson["features"]) == 1
     assert geojson["features"][0]["id"] == "OSM-HYD-PATANCHERU"
 
-    stats_res = api_client.get("/api/v1/stats")
+    stats_res = api_client.get("/api/v1/stats", headers=auth_headers)
     assert stats_res.status_code == 200
     stats = stats_res.json()
     assert stats["total_events"] == 2
     assert stats["confirmed_anomalies"] == 1
     assert stats["suppressed_false_positives"] == 1
     assert stats["suppression_rate_pct"] == 50.0
+
+
+def test_api_v1_routes_require_bearer_token(api_client: TestClient) -> None:
+    """Verify protected /api/v1/* endpoints reject unauthenticated calls with 401."""
+    assert api_client.get("/api/v1/stats").status_code == 401
+    assert api_client.get("/api/v1/facilities").status_code == 401
+    assert api_client.get("/api/v1/hotspots").status_code == 401
+    assert (
+        api_client.post("/api/v1/sop/query", json={"query": "Patancheru fire"}).status_code == 401
+    )

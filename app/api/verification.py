@@ -9,6 +9,7 @@ from shapely import wkt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import verify_access_token
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
 from app.db.session import get_db
 from app.engine import verify_and_persist_hotspot
@@ -23,7 +24,11 @@ from app.schemas.verification import (
     VerificationEventResponse,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["Verification & Telemetry"])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["Verification & Telemetry"],
+    dependencies=[Depends(verify_access_token)],
+)
 
 
 @router.post("/verify", response_model=VerificationEventResponse)

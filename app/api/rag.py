@@ -6,10 +6,15 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends
 
+from app.core.security import verify_access_token
 from app.rag import HybridSOPRetriever, get_default_retriever, query_sop_copilot
 from app.schemas.rag import SOPCitationResponse, SOPQueryRequest, SOPQueryResponse
 
-router = APIRouter(prefix="/api/v1/sop", tags=["NDMA SOP Copilot"])
+router = APIRouter(
+    prefix="/api/v1/sop",
+    tags=["NDMA SOP Copilot"],
+    dependencies=[Depends(verify_access_token)],
+)
 
 
 @router.post("/query", response_model=SOPQueryResponse)

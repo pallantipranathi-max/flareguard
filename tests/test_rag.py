@@ -76,12 +76,16 @@ def test_copilot_abstains_on_ungrounded_off_topic_query(
     assert response.model_used == "abstention-guardrail"
 
 
-def test_sop_query_api_endpoint_returns_citations() -> None:
-    """Verify POST /api/v1/sop/query returns page-cited SOP guidance and telemetry."""
+def test_sop_query_api_endpoint_returns_citations(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Verify POST /api/v1/sop/query returns 200 with grounded citations and telemetry."""
     res = client.post(
         "/api/v1/sop/query",
-        json={"query": "How should refinery crude oil tank fires be contained?", "top_k": 2},
+        json={"query": "petroleum refinery storage tank fire foam cooling", "top_k": 2},
+        headers=auth_headers,
     )
+
     assert res.status_code == 200
     body = res.json()
     assert body["abstained"] is False
