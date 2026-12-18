@@ -88,7 +88,8 @@ def chunk_sop_markdown(
 
             if end >= len(page_body):
                 break
-            start = max(start + 1, end - chunk_overlap)
+            next_start = page_body.find(" ", max(start + 1, end - chunk_overlap))
+            start = next_start + 1 if next_start != -1 and next_start < end else end
 
     return chunks
 

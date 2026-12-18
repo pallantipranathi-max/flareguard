@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "flareguard": {
+      "command": "python",
+      "args": ["-m", "mcp_server.server"],
+      "env": {
+        "DATABASE_URL": "sqlite:///./flareguard.db",
+        "GROQ_API_KEY": "your_groq_api_key_here"
+      }
+    }
+  }
+}

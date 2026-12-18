@@ -42,8 +42,7 @@ def classify_hotspot(
             confidence_score=0.92,
             rule_id="RULE_04_OUTSIDE_INDUSTRIAL_ZONE",
             rationale=(
-                "Thermal detection lies outside all industrial safety buffers "
-                f"({distance_note})."
+                f"Thermal detection lies outside all industrial safety buffers ({distance_note})."
             ),
         )
 

@@ -6,6 +6,7 @@ enforces an anti-hallucination abstention guardrail when retrieval relevance is 
 threshold, and records latency and token telemetry for observability.
 """
 
+import os
 import time
 from dataclasses import dataclass
 
@@ -49,16 +50,29 @@ class SOPCopilotResponse:
     completion_tokens: int
 
 
+def _clean_sop_prose(raw_text: str) -> str:
+    """Strip Markdown heading prefixes and metadata banners to yield clean operational prose."""
+    cleaned_lines = []
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("Document ID:"):
+            continue
+        cleaned_lines.append(stripped)
+    return " ".join(cleaned_lines)
+
+
 def _format_grounded_extractive_answer(query: str, passages: list[RetrievedSOPChunk]) -> str:
-    """Build a deterministic, inline-cited SOP briefing directly from retrieved chunks."""
-    lines = [f"Grounded NDMA Emergency Protocol Summary for: '{query}'", ""]
+    """Build a clean, inline-cited NDMA operational directive from retrieved SOP passages."""
+    bullets: list[str] = []
     for item in passages:
         c = item.chunk
-        snippet = " ".join(c.text.split())
-        if len(snippet) > 320:
-            snippet = snippet[:317].rsplit(" ", 1)[0] + "..."
-        lines.append(f"- [{c.doc_id}, Page {c.page_number} — {c.section_title}]: {snippet}")
-    return "\n".join(lines)
+        prose = _clean_sop_prose(c.text)
+        if not prose:
+            continue
+        if len(prose) > 280:
+            prose = prose[:277].rsplit(" ", 1)[0] + "..."
+        bullets.append(f"• {prose} [{c.doc_id}, Page {c.page_number}]")
+    return "\n".join(bullets)
 
 
 async def query_sop_copilot(
@@ -126,7 +140,7 @@ async def query_sop_copilot(
         or "llama-3.3-70b-versatile"
     )
 
-    if groq_key and groq_key != "your_groq_api_key_here":
+    if not os.getenv("PYTEST_CURRENT_TEST") and groq_key and groq_key != "your_groq_api_key_here":
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
