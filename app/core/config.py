@@ -19,8 +19,11 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
     OPERATOR_USERNAME: str = "ndma_officer"
     OPERATOR_PASSWORD_HASH: str = ""
+
+    CORS_ORIGINS: list[str] = ["http://127.0.0.1:8000", "http://localhost:8000"]
 
     # Deterministic Engine Defaults (SIH26162)
     SAFETY_BUFFER_METERS: float = 500.0
@@ -32,6 +35,20 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    def validate_for_environment(self) -> None:
+        """Refuse insecure default or short JWT secrets outside development."""
+        if self.ENVIRONMENT.lower() == "development":
+            return
+        insecure_defaults = {
+            "",
+            "dev-insecure-secret-change-in-production",
+            "change-me-in-production",
+        }
+        if self.JWT_SECRET_KEY in insecure_defaults or len(self.JWT_SECRET_KEY) < 32:
+            raise RuntimeError(
+                "Insecure JWT_SECRET_KEY configured for non-development environment."
+            )
 
 
 @lru_cache
