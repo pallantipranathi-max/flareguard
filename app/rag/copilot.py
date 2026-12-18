@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 import httpx
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
 from app.core.logging import logger
@@ -88,7 +89,7 @@ async def query_sop_copilot(
     start_ns = time.perf_counter_ns()
     cfg = settings or get_settings()
 
-    retrieved = retriever.retrieve(query=query, top_k=top_k)
+    retrieved = await run_in_threadpool(retriever.retrieve, query=query, top_k=top_k)
     best_bm25 = max((r.bm25_score for r in retrieved), default=0.0)
 
     # Anti-hallucination abstention guardrail when query lacks lexical/regulatory grounding
