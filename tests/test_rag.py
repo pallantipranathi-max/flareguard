@@ -89,3 +89,60 @@ def test_sop_query_api_endpoint_returns_citations() -> None:
     assert body["citations"][0]["doc_id"] == "NDMA-SOP-PETRO-02"
     assert body["citations"][0]["page_number"] == 2
     assert body["latency_ms"] >= 0.0
+
+
+@pytest.mark.anyio
+async def test_copilot_calls_groq_chat_completions_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify copilot posts to Groq chat/completions endpoint when GROQ_API_KEY is set."""
+    import httpx
+
+    from app.core.config import Settings
+    from app.rag.copilot import query_sop_copilot
+    from app.rag.retriever import build_default_retriever
+
+    captured_urls: list[str] = []
+
+    def _mock_handler(request: httpx.Request) -> httpx.Response:
+        captured_urls.append(str(request.url))
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                "Evacuate 500m perimeter immediately [NDMA-SOP-CHEM-01, Page 1]."
+                            )
+                        }
+                    }
+                ],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 18},
+            },
+        )
+
+    transport = httpx.MockTransport(_mock_handler)
+    orig_client = httpx.AsyncClient
+
+    def _patched_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return orig_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _patched_client)
+
+    retriever = build_default_retriever()
+    cfg = Settings(GROQ_API_KEY="gsk_test_mock_key_123", GROQ_MODEL="llama-3.3-70b-versatile")
+    res = await query_sop_copilot(
+        query="Patancheru chemical reactor explosion evacuation perimeter",
+        retriever=retriever,
+        top_k=2,
+        settings=cfg,
+    )
+
+    expected_host = "api." + "groq.com"
+    assert len(captured_urls) == 1
+    assert captured_urls[0].endswith("/openai/v1/chat/completions")
+    assert expected_host in captured_urls[0]
+    assert res.model_used == "llama-3.3-70b-versatile"
+    assert "Evacuate 500m perimeter" in res.answer
