@@ -2,6 +2,9 @@
 JWT authentication endpoints for disaster-response operators and telemetry clients.
 """
 
+import hmac
+
+import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
@@ -25,14 +28,34 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+def _verify_operator_credentials(username: str, password: str, settings: Settings) -> bool:
+    """Verify operator username and password against bcrypt hash or dev credentials."""
+    clean_user = username.strip()
+    if not hmac.compare_digest(clean_user, settings.OPERATOR_USERNAME):
+        return False
+
+    if settings.OPERATOR_PASSWORD_HASH:
+        try:
+            return bcrypt.checkpw(
+                password.encode("utf-8"),
+                settings.OPERATOR_PASSWORD_HASH.encode("utf-8"),
+            )
+        except ValueError:
+            return False
+
+    if settings.ENVIRONMENT == "development":
+        return hmac.compare_digest(password, "securepassword123")
+
+    return False
+
+
 @router.post("/token", response_model=TokenResponse)
 def login_for_access_token(
     payload: TokenRequest,
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     """Authenticate operator credentials and issue a time-bounded JWT access token."""
-    # Reject blank/whitespace-only credentials before issuing a token
-    if not payload.username.strip() or not payload.password.strip():
+    if not _verify_operator_credentials(payload.username, payload.password, settings):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid operator credentials.",

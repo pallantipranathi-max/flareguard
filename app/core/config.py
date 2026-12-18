@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    OPERATOR_USERNAME: str = "ndma_officer"
+    OPERATOR_PASSWORD_HASH: str = ""
 
     # Deterministic Engine Defaults (SIH26162)
     SAFETY_BUFFER_METERS: float = 500.0

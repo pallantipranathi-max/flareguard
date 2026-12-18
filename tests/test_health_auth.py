@@ -28,6 +28,15 @@ def test_login_issues_valid_jwt_token(client: TestClient) -> None:
     assert len(body["access_token"]) > 20
 
 
+def test_login_rejects_invalid_credentials(client: TestClient) -> None:
+    """Verify POST /auth/token rejects unknown users or wrong passwords with 401."""
+    response = client.post(
+        "/auth/token",
+        json={"username": "ndma_officer", "password": "wrong-password"},
+    )
+    assert response.status_code == 401
+
+
 def test_protected_me_endpoint_requires_token(client: TestClient) -> None:
     """Verify GET /auth/me rejects unauthenticated requests with 401 Unauthorized."""
     response = client.get("/auth/me")
