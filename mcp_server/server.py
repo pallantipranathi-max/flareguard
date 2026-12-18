@@ -18,6 +18,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import func, select
 
+from app.db.base import Base
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
 from app.db.session import SessionLocal
 from app.engine import (
@@ -27,8 +28,18 @@ from app.engine import (
 )
 from app.rag import get_default_retriever, query_sop_copilot
 from app.schemas.telemetry import HotspotIngestRequest
+from data.seed import DATA_DIR, seed_facilities
 
 mcp = MCPServer("FlareGuard-ThermoVerify")
+
+def _open_initialized_session():
+    """Ensure core tables and baseline facilities exist before serving MCP calls."""
+    db = SessionLocal()
+    Base.metadata.create_all(bind=db.get_bind())
+    if (db.scalar(select(func.count(Facility.id))) or 0) == 0:
+        seed_facilities(db, DATA_DIR / "osm_facilities.json")
+        db.commit()
+    return db
 
 
 @mcp.tool()
@@ -57,7 +68,7 @@ def verify_hotspot(
         acquired_at=acq_dt,
     )
 
-    db = SessionLocal()
+    db = _open_initialized_session()
     try:
         out = verify_and_persist_hotspot(db=db, payload=payload)
         return {
@@ -88,7 +99,7 @@ def check_osm_facility(
     buffer_meters: float = 500.0,
 ) -> dict[str, Any]:
     """Check whether (latitude, longitude) falls inside or within buffer_meters of an OSM plant."""
-    db = SessionLocal()
+    db = _open_initialized_session()
     try:
         facilities = list(db.scalars(select(Facility)).all())
         spatial = evaluate_spatial_context(
@@ -133,7 +144,7 @@ def get_persistence_history(
         acquired_at=now_utc,
     )
 
-    db = SessionLocal()
+    db = _open_initialized_session()
     try:
         history = list(db.scalars(select(ThermalHotspot)).all())
         metrics = evaluate_temporal_persistence(
@@ -183,7 +194,7 @@ async def retrieve_emergency_sop(query: str, top_k: int = 3) -> dict[str, Any]:
 @mcp.resource("flareguard://stats/summary")
 def get_stats_summary_resource() -> str:
     """Expose live JSON operational metrics and false-positive suppression KPIs."""
-    db = SessionLocal()
+    db = _open_initialized_session()
     try:
         facilities_count = db.scalar(select(func.count(Facility.id))) or 0
         events_count = db.scalar(select(func.count(VerificationEvent.id))) or 0
