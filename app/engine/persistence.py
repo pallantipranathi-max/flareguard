@@ -1,9 +1,9 @@
 """
 Stage 2: Temporal Persistence & Thermal Anomaly Engine (v2 — 21-Day DBSCAN + MAD Z-Score).
 
-Combines rolling 21-day Haversine DBSCAN clustering with Median Absolute Deviation (MAD)
-Modified Z-Score anomaly detection so FlareGuard catches sudden thermal spikes even inside
-facilities with steady background gas flaring.
+Combines rolling 21-day Haversine DBSCAN clustering (single-linkage) with Median Absolute
+Deviation (MAD) Modified Z-Score anomaly detection so FlareGuard catches sudden thermal
+spikes even inside facilities with steady background gas flaring.
 """
 
 from dataclasses import dataclass
@@ -63,15 +63,20 @@ def evaluate_temporal_persistence(
     eps_km: float = 1.5,
     min_samples: int = 2,
     facility_baseline_frp_mw: float | None = None,
+    min_confidence: int = 30,
+    exclude_ids: frozenset[str] = frozenset(),
 ) -> PersistenceMetrics:
     """Compute 21-day DBSCAN persistence and MAD FRP Z-score for a target hotspot."""
     target_time = _ensure_utc(target.acquired_at)
     window_start = target_time - timedelta(days=lookback_days)
 
+    # Filter out low-confidence sensor noise (<30%) and prior confirmed anomaly spikes
     window_hotspots = [
         hotspot
         for hotspot in historical_hotspots
         if hotspot.id != target.id
+        and hotspot.id not in exclude_ids
+        and hotspot.confidence >= min_confidence
         and window_start <= _ensure_utc(hotspot.acquired_at) <= target_time
     ]
 
@@ -85,7 +90,6 @@ def evaluate_temporal_persistence(
 
     target_label = int(labels[0])
     if target_label == -1:
-        # Isolated thermal spike; compare against facility baseline if available
         fallback_history = (
             [facility_baseline_frp_mw] if facility_baseline_frp_mw is not None else []
         )
