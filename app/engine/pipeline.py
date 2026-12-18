@@ -2,9 +2,9 @@
 End-to-End 3-Stage Deterministic Verification Pipeline (app/engine/pipeline.py).
 
 Orchestrates:
-  Stage 1: WGS84 geodesic spatial context attribution against OSM industrial polygons
+  Stage 1: WGS84 geodesic spatial context attribution against industrial polygons
   Stage 2: 21-day Haversine DBSCAN persistence & MAD Modified Z-Score anomaly detection
-  Stage 3: Deterministic 4-class industrial fire rule engine & false-alarm suppression
+  Stage 3: Deterministic industrial fire rule engine & false-alarm suppression
 Persists the ThermalHotspot and VerificationEvent atomically to SQLAlchemy.
 """
 
@@ -16,6 +16,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
 from app.engine.classifier import ClassificationDecision, classify_hotspot
 from app.engine.persistence import PersistenceMetrics, _ensure_utc, evaluate_temporal_persistence
@@ -28,6 +29,7 @@ SUPPRESSED_VERDICTS = frozenset(
     {
         "ROUTINE_INDUSTRIAL_FLARE",
         "NON_INDUSTRIAL_WILDFIRE_OR_NOISE",
+        "UNVERIFIED_LOW_CONFIDENCE",
     }
 )
 
@@ -46,10 +48,19 @@ class PipelineVerificationOutput:
 def verify_and_persist_hotspot(
     db: Session,
     payload: HotspotIngestRequest,
-    buffer_meters: float = 500.0,
-    lookback_days: int = 21,
+    buffer_meters: float | None = None,
+    lookback_days: int | None = None,
 ) -> PipelineVerificationOutput:
     """Execute Stages 1-3 on an incoming hotspot payload and persist records atomically."""
+    settings = get_settings()
+    effective_buffer_m = (
+        buffer_meters if buffer_meters is not None else settings.SAFETY_BUFFER_METERS
+    )
+    effective_lookback_days = (
+        lookback_days if lookback_days is not None else settings.PERSISTENCE_WINDOW_DAYS
+    )
+    min_confidence = settings.MIN_CONFIDENCE_THRESHOLD
+
     facilities = list(db.scalars(select(Facility)).all())
 
     # 1. Persist incoming satellite detection
@@ -72,11 +83,18 @@ def verify_and_persist_hotspot(
         latitude=hotspot.latitude,
         longitude=hotspot.longitude,
         facilities=facilities,
-        buffer_meters=buffer_meters,
+        buffer_meters=effective_buffer_m,
     )
 
-    # 3. Stage 2: 21-day temporal persistence & MAD FRP Z-score
-    window_start = _ensure_utc(hotspot.acquired_at) - timedelta(days=lookback_days)
+    # 3. Stage 2: 21-day temporal persistence & MAD FRP Z-score (excluding prior anomalies)
+    window_start = _ensure_utc(hotspot.acquired_at) - timedelta(days=effective_lookback_days)
+    prior_anomaly_ids = frozenset(
+        db.scalars(
+            select(VerificationEvent.hotspot_id).where(
+                VerificationEvent.classification == "CONFIRMED_INDUSTRIAL_ANOMALY"
+            )
+        ).all()
+    )
     historical_hotspots = list(
         db.scalars(
             select(ThermalHotspot).where(
@@ -92,12 +110,19 @@ def verify_and_persist_hotspot(
     persistence = evaluate_temporal_persistence(
         target=hotspot,
         historical_hotspots=historical_hotspots,
-        lookback_days=lookback_days,
+        lookback_days=effective_lookback_days,
         facility_baseline_frp_mw=facility_baseline,
+        min_confidence=min_confidence,
+        exclude_ids=prior_anomaly_ids,
     )
 
-    # 4. Stage 3: Deterministic 4-class rule classification
-    decision = classify_hotspot(hotspot=hotspot, spatial=spatial, persistence=persistence)
+    # 4. Stage 3: Deterministic rule classification
+    decision = classify_hotspot(
+        hotspot=hotspot,
+        spatial=spatial,
+        persistence=persistence,
+        min_confidence=min_confidence,
+    )
     alert_suppressed = decision.verdict in SUPPRESSED_VERDICTS
 
     event = VerificationEvent(
