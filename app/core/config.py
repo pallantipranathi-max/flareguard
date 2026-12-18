@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     NASA_FIRMS_MAP_KEY: str = ""
     LLM_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
     JWT_ALGORITHM: str = "HS256"
