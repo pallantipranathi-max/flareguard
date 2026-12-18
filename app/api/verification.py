@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from shapely import wkt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.core.security import verify_access_token
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
@@ -39,7 +40,7 @@ async def verify_single_hotspot(
     retriever: HybridSOPRetriever = Depends(get_default_retriever),
 ) -> VerificationEventResponse:
     """Run Stages 1-3 deterministic verification on a satellite hotspot and persist audit record."""
-    out = verify_and_persist_hotspot(db=db, payload=payload)
+    out = await run_in_threadpool(verify_and_persist_hotspot, db=db, payload=payload)
 
     sop_payload: SOPQueryResponse | None = None
     if include_sop and out.event.classification == "CONFIRMED_INDUSTRIAL_ANOMALY":

@@ -5,6 +5,9 @@ Configures application lifespan events, CORS middleware, domain exception handle
 and core REST API routers.
 """
 
+from app.db.base import Base
+from app.db.session import engine
+
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -27,6 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Manage startup and shutdown lifecycle hooks for the FlareGuard server."""
     active_settings = get_settings()
     active_settings.validate_for_environment()
+    Base.metadata.create_all(bind=engine)
     logger.info(
         "Starting %s v%s [%s]",
         active_settings.APP_NAME,
