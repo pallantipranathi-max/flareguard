@@ -20,10 +20,12 @@ from app.schemas.telemetry import HotspotIngestRequest
 from app.schemas.verification import (
     BatchVerifyRequest,
     BatchVerifyResponse,
+    FirmsIngestRequest,
     GeoJSONFeatureCollection,
     SystemStatsResponse,
     VerificationEventResponse,
 )
+from app.services.firms_client import fetch_live_firms_hotspots, parse_firms_csv
 
 router = APIRouter(
     prefix="/api/v1",
@@ -107,6 +109,25 @@ async def verify_hotspot_batch(
         suppressed_count=suppressed,
         results=results,
     )
+
+
+@router.post("/ingest/firms", response_model=BatchVerifyResponse)
+async def ingest_firms_telemetry(
+    payload: FirmsIngestRequest,
+    db: Session = Depends(get_db),
+    retriever: HybridSOPRetriever = Depends(get_default_retriever),
+) -> BatchVerifyResponse:
+    """Ingest raw NASA FIRMS CSV text or fetch live satellite hotspots and verify all rows."""
+    if payload.csv_text is not None:
+        hotspots = parse_firms_csv(payload.csv_text)
+    else:
+        hotspots = await fetch_live_firms_hotspots(bbox=payload.bbox, days=payload.days)
+
+    batch_req = BatchVerifyRequest(
+        hotspots=hotspots[:100],
+        include_sop_for_anomalies=payload.include_sop_for_anomalies,
+    )
+    return await verify_hotspot_batch(payload=batch_req, db=db, retriever=retriever)
 
 
 @router.get("/hotspots", response_model=list[VerificationEventResponse])

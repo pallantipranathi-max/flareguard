@@ -150,3 +150,18 @@ def test_api_v1_routes_require_bearer_token(api_client: TestClient) -> None:
     assert (
         api_client.post("/api/v1/sop/query", json={"query": "Patancheru fire"}).status_code == 401
     )
+
+
+def test_ingest_firms_csv_endpoint(api_client: TestClient, auth_headers: dict[str, str]) -> None:
+    """Verify POST /api/v1/ingest/firms parses NASA FIRMS CSV and verifies detections."""
+    csv_body = (
+        "latitude,longitude,bright_ti4,acq_date,acq_time,satellite,confidence,frp\n"
+        "17.5325,78.2645,368.5,2026-12-18,0830,N,h,172.0\n"
+    )
+    res = api_client.post(
+        "/api/v1/ingest/firms",
+        headers=auth_headers,
+        json={"csv_text": csv_body, "include_sop_for_anomalies": False},
+    )
+    assert res.status_code == 200
+    assert res.json()["confirmed_anomalies"] == 1

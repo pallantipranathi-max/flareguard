@@ -64,3 +64,20 @@ class SystemStatsResponse(BaseModel):
     buffer_watches: int
     suppressed_false_positives: int
     suppression_rate_pct: float
+
+
+class FirmsIngestRequest(BaseModel):
+    """Request payload to ingest NASA FIRMS CSV text or fetch live Area API telemetry."""
+
+    csv_text: str | None = Field(
+        default=None,
+        max_length=500_000,
+        description="Optional raw NASA FIRMS CSV text; if omitted, fetches live Area API.",
+    )
+    bbox: str = Field(
+        default="68.0,6.0,97.5,37.5",
+        max_length=64,
+        description="WGS84 bounding box (min_lon,min_lat,max_lon,max_lat) for live FIRMS fetch.",
+    )
+    days: int = Field(default=1, ge=1, le=5)
+    include_sop_for_anomalies: bool = Field(default=False)
