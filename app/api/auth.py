@@ -28,6 +28,15 @@ def reset_login_rate_limiter() -> None:
 def _check_login_rate_limit(client_ip: str) -> None:
     """Reject requests if client_ip has exceeded failed login attempts in the window."""
     now = time.monotonic()
+    if len(_login_attempts_by_ip) > 1000:
+        stale_ips = [
+            ip
+            for ip, times in _login_attempts_by_ip.items()
+            if not times or now - times[-1] > LOGIN_RATE_LIMIT_WINDOW_SECONDS
+        ]
+        for ip in stale_ips:
+            _login_attempts_by_ip.pop(ip, None)
+
     attempts = _login_attempts_by_ip.get(client_ip)
     if not attempts:
         return

@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import InvalidTelemetryError
 from app.schemas.telemetry import HotspotIngestRequest
 
-FIRMS_AREA_API_BASE = "https://firms.modaps." + "eosdis.nasa.gov/api/area/csv"
+FIRMS_AREA_API_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
 
 _CONFIDENCE_TEXT_MAP: dict[str, int] = {
     "l": 20,

@@ -16,7 +16,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import logger
 from app.rag.retriever import HybridSOPRetriever, RetrievedSOPChunk
 
-GROQ_CHAT_COMPLETIONS_URL = "https://api.groq" + ".com/openai/v1/chat/completions"
+GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 ABSTENTION_MESSAGE = (
     "ABSTAINED — Insufficient grounded evidence in the indexed NDMA Industrial Fire & "
