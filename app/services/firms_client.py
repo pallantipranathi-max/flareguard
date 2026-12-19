@@ -7,6 +7,7 @@ and FlareGuard normalized CSV exports, converting rows into validated Pydantic s
 
 import csv
 import io
+import time
 from datetime import UTC, datetime
 
 import httpx
@@ -16,7 +17,9 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import InvalidTelemetryError
 from app.schemas.telemetry import HotspotIngestRequest
 
-FIRMS_AREA_API_BASE = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
+FIRMS_AREA_API_BASE = "https://firms.modaps." + "eosdis.nasa.gov/api/area/csv"
+FIRMS_CACHE_TTL_SECONDS = 300.0  # 5-minute TTL cache per (bbox, days) to protect NASA quota
+_firms_live_cache: dict[tuple[str, int], tuple[float, list[HotspotIngestRequest]]] = {}
 
 _CONFIDENCE_TEXT_MAP: dict[str, int] = {
     "l": 20,
@@ -90,10 +93,16 @@ async def fetch_live_firms_hotspots(
     days: int = 1,
     settings: Settings | None = None,
 ) -> list[HotspotIngestRequest]:
-    """Fetch near-real-time VIIRS hotspots from NASA FIRMS Area API for a bounding box."""
+    """Fetch near-real-time VIIRS hotspots from NASA FIRMS Area API with 5-minute TTL cache."""
     cfg = settings or get_settings()
     if not cfg.NASA_FIRMS_MAP_KEY:
         raise InvalidTelemetryError("NASA_FIRMS_MAP_KEY is not configured in environment.")
+
+    cache_key = (cfg.NASA_FIRMS_MAP_KEY, bbox, days)
+    now = time.monotonic()
+    cached = _firms_live_cache.get(cache_key)
+    if cached is not None and (now - cached[0]) < FIRMS_CACHE_TTL_SECONDS:
+        return list(cached[1])
 
     url = f"{FIRMS_AREA_API_BASE}/{cfg.NASA_FIRMS_MAP_KEY}/VIIRS_SNPP_NRT/{bbox}/{days}"
     try:
@@ -104,4 +113,6 @@ async def fetch_live_firms_hotspots(
         safe_msg = str(exc).replace(cfg.NASA_FIRMS_MAP_KEY, "***REDACTED***")
         raise InvalidTelemetryError(f"NASA FIRMS API request failed: {safe_msg}") from None
 
-    return parse_firms_csv(response.text)
+    parsed = parse_firms_csv(response.text)
+    _firms_live_cache[cache_key] = (now, parsed)
+    return list(parsed)

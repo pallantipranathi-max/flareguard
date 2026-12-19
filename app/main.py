@@ -5,6 +5,7 @@ Configures application lifespan events, CORS middleware, security headers, reque
 correlation IDs, payload size limits, domain exception handlers, and core routers.
 """
 
+import re
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -59,11 +60,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_SAFE_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+class _PayloadTooLargeError(Exception):
+    """Internal signal raised when a streaming request body exceeds MAX_REQUEST_BODY_BYTES."""
+
 
 @app.middleware("http")
 async def add_security_and_request_id_headers(request: Request, call_next):
-    """Enforce 1 MiB body limit, assign X-Request-ID, and attach security headers."""
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    """Enforce 1 MiB streaming body limit, sanitize X-Request-ID, and set security headers."""
+    raw_req_id = request.headers.get("X-Request-ID", "").strip()
+    request_id = raw_req_id if _SAFE_REQUEST_ID_RE.match(raw_req_id) else uuid.uuid4().hex[:12]
 
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
@@ -73,7 +81,28 @@ async def add_security_and_request_id_headers(request: Request, call_next):
             headers={"X-Request-ID": request_id},
         )
 
-    response = await call_next(request)
+    bytes_received = 0
+    original_receive = request._receive
+
+    async def limited_receive():
+        nonlocal bytes_received
+        message = await original_receive()
+        if message["type"] == "http.request":
+            bytes_received += len(message.get("body", b""))
+            if bytes_received > MAX_REQUEST_BODY_BYTES:
+                raise _PayloadTooLargeError()
+        return message
+
+    request._receive = limited_receive
+    try:
+        response = await call_next(request)
+    except _PayloadTooLargeError:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": "Request payload exceeds 1 MiB limit.", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"

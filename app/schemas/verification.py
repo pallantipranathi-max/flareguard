@@ -5,7 +5,7 @@ Pydantic v2 request and response schemas for FlareGuard operational REST endpoin
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.rag import SOPQueryResponse
 from app.schemas.telemetry import HotspotIngestRequest
@@ -81,3 +81,20 @@ class FirmsIngestRequest(BaseModel):
     )
     days: int = Field(default=1, ge=1, le=5)
     include_sop_for_anomalies: bool = Field(default=False)
+
+    @field_validator("bbox")
+    @classmethod
+    def validate_wgs84_bbox(cls, value: str) -> str:
+        """Ensure bbox contains four finite WGS84 coordinates (min_lon,min_lat,max_lon,max_lat)."""
+        parts = [p.strip() for p in value.split(",")]
+        if len(parts) != 4:
+            raise ValueError(
+                "bbox must be 4 comma-separated numbers: min_lon,min_lat,max_lon,max_lat"
+            )
+        try:
+            min_lon, min_lat, max_lon, max_lat = (float(p) for p in parts)
+        except ValueError as exc:
+            raise ValueError("bbox coordinates must be valid numbers.") from exc
+        if not (-180.0 <= min_lon < max_lon <= 180.0 and -90.0 <= min_lat < max_lat <= 90.0):
+            raise ValueError("bbox coordinates out of WGS84 range or min >= max.")
+        return f"{min_lon},{min_lat},{max_lon},{max_lat}"

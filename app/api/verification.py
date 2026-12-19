@@ -4,7 +4,7 @@ Operational REST API routes for thermal hotspot verification, GeoJSON facilities
 
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from shapely import wkt
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -117,14 +117,22 @@ async def ingest_firms_telemetry(
     db: Session = Depends(get_db),
     retriever: HybridSOPRetriever = Depends(get_default_retriever),
 ) -> BatchVerifyResponse:
-    """Ingest raw NASA FIRMS CSV text or fetch live satellite hotspots and verify all rows."""
+    """Ingest raw NASA FIRMS CSV text or fetch live satellite hotspots (max 100 per call)."""
     if payload.csv_text is not None:
         hotspots = parse_firms_csv(payload.csv_text)
     else:
         hotspots = await fetch_live_firms_hotspots(bbox=payload.bbox, days=payload.days)
 
+    if len(hotspots) > 100:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                f"FIRMS feed returned {len(hotspots)} rows; maximum 100 rows allowed per ingest."
+            ),
+        )
+
     batch_req = BatchVerifyRequest(
-        hotspots=hotspots[:100],
+        hotspots=hotspots,
         include_sop_for_anomalies=payload.include_sop_for_anomalies,
     )
     return await verify_hotspot_batch(payload=batch_req, db=db, retriever=retriever)
