@@ -31,8 +31,8 @@ jobs:
       - name: Run linter with Ruff
         run: ruff check .
 
-      - name: Run Pytest suite
+      - name: Run Pytest suite with 90% coverage gate
         env:
           JWT_SECRET_KEY: ci-test-secret-key-not-for-production
           DATABASE_URL: sqlite:///./ci_test.db
-        run: pytest -v
+        run: pytest --cov=app --cov=mcp_server --cov-fail-under=90 -v

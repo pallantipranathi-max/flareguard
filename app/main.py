@@ -1,15 +1,17 @@
 """
 FastAPI application entry point for ThermoVerify AI + MCP (FlareGuard — SIH26162).
 
-Configures application lifespan events, CORS middleware, security headers, domain
-exception handlers, and core REST API routers.
+Configures application lifespan events, CORS middleware, security headers, request
+correlation IDs, payload size limits, domain exception handlers, and core routers.
 """
 
+import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api import auth, health
 from app.api.rag import router as rag_router
@@ -20,6 +22,8 @@ from app.core.logging import logger
 from app.db.base import Base
 from app.db.session import engine
 from app.ui.dashboard import router as dashboard_router
+
+MAX_REQUEST_BODY_BYTES = 1_048_576  # 1 MiB ceiling for telemetry payloads
 
 settings = get_settings()
 is_dev = settings.ENVIRONMENT.lower() == "development"
@@ -57,9 +61,20 @@ app = FastAPI(
 
 
 @app.middleware("http")
-async def add_security_headers(request, call_next):
-    """Attach baseline HTTP security hardening headers to all responses."""
+async def add_security_and_request_id_headers(request: Request, call_next):
+    """Enforce 1 MiB body limit, assign X-Request-ID, and attach security headers."""
+    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": "Request payload exceeds 1 MiB limit.", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+
     response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -83,7 +98,7 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
 
 # Register centralized JSON error handlers for domain exceptions
