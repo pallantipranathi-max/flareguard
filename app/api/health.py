@@ -5,14 +5,13 @@ Used by Docker, CI pipelines, and cloud load balancers to verify API readiness.
 """
 
 from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
-from fastapi import APIRouter, Depends
-
 from app.core.config import Settings, get_settings
+from app.db.session import get_db
 from app.schemas.health import HealthResponse
 
 router = APIRouter(tags=["System"])
