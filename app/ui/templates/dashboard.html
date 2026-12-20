@@ -3,131 +3,301 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlareGuard — 4-Stage Satellite Thermal Verification &amp; NDMA SOP Console</title>
-  <link rel="stylesheet" href="https://unpkg.com" />
-  <script src="https://unpkg.com"></script>
+  <title>FlareGuard · Thermal Verification Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --bg: #0b1120; --panel: #111827; --panel-alt: #1e293b; --border: #283548;
-      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
-      --danger: #ef4444; --danger-bg: rgba(239, 68, 68, 0.14);
-      --warn: #f59e0b; --warn-bg: rgba(245, 158, 11, 0.14);
-      --safe: #10b981; --safe-bg: rgba(16, 185, 129, 0.14);
+      --ink: #111110;
+      --charcoal: #191917;
+      --line: #2e2d2a;
+      --line-hi: #4a4944;
+      --bone: #f5f5f4;
+      --muted: #a8a7a1;
+      --amber: #f97316;
+      --crimson: #dc2626;
+      --clear: #c9c7bd;
+      --serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --label: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Inter", system-ui, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
-    header { background: var(--panel); border-bottom: 1px solid var(--border); padding: 1rem 1.75rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; }
-    .brand h1 { font-size: 1.18rem; font-weight: 700; }
-    .stage-pill { background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.78rem; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1.1rem 1.75rem; }
-    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
-    .kpi-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.15rem; }
-    .kpi-card .label { color: var(--muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-    .kpi-card .value { font-size: 1.65rem; font-weight: 700; margin-top: 0.3rem; }
-    .kpi-card .sub { color: var(--muted); font-size: 0.74rem; margin-top: 0.2rem; }
-    .workspace { display: grid; grid-template-columns: 1.25fr 1fr; gap: 1.15rem; padding: 0 1.75rem 1.75rem; flex: 1; }
-    @media (max-width: 1080px) { .workspace { grid-template-columns: 1fr; } }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 1.15rem; display: flex; flex-direction: column; gap: 0.9rem; }
-    .card-header { display: flex; justify-content: space-between; align-items: center; }
-    .card-header h2 { font-size: 0.98rem; font-weight: 600; color: var(--accent); }
-    #map { height: 410px; width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #0f172a; }
-    .preset-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .preset-btn { background: var(--panel-alt); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0.42rem 0.72rem; font-size: 0.77rem; cursor: pointer; }
-    .preset-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .inputs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
-    .field-group { display: flex; flex-direction: column; gap: 0.3rem; }
-    .field-group label { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
-    input { background: #0b1120; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; font-size: 0.86rem; width: 100%; }
-    input:focus { outline: none; border-color: var(--accent); }
-    .primary-btn { background: var(--accent); color: #0b1120; font-weight: 700; border: none; border-radius: 8px; padding: 0.62rem 1rem; font-size: 0.86rem; cursor: pointer; }
-    .primary-btn:disabled { opacity: 0.5; cursor: wait; }
-    .audit-card, .sop-panel { background: #0b1120; border: 1px solid var(--border); border-radius: 10px; padding: 0.95rem; display: flex; flex-direction: column; gap: 0.75rem; }
-    .sop-panel { max-height: 310px; overflow-y: auto; }
-    .verdict-banner { padding: 0.55rem 0.8rem; border-radius: 8px; font-weight: 700; font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; }
-    .verdict-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.4); }
-    .verdict-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(245, 158, 11, 0.4); }
-    .verdict-safe { background: var(--safe-bg); color: var(--safe); border: 1px solid rgba(16, 185, 129, 0.4); }
-    .metrics-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
-    .metric-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.65rem; }
-    .metric-pill .m-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
-    .metric-pill .m-val { font-size: 0.88rem; font-weight: 700; margin-top: 0.15rem; }
-    .rationale-text, .sop-answer { font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; white-space: pre-line; }
-    .meta-footer { font-size: 0.73rem; color: var(--muted); display: flex; justify-content: space-between; }
-    .citation-card { background: var(--panel); border-left: 3px solid var(--accent); border-radius: 6px; padding: 0.55rem 0.75rem; font-size: 0.78rem; }
-    .citation-card .cit-head { font-weight: 700; color: var(--accent); margin-bottom: 0.2rem; }
-    .citation-card .cit-body { color: var(--muted); line-height: 1.4; }
-    details summary { cursor: pointer; font-size: 0.75rem; color: var(--muted); }
-    details pre { font-size: 0.74rem; color: #94a3b8; margin-top: 0.4rem; overflow-x: auto; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--ink); color: var(--bone); min-height: 100%; }
+    body { font-family: var(--label); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    /* Masthead: editorial serif title, control-room station strip */
+    .masthead { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; padding: 1.4rem 1.75rem 1rem; border-bottom: 1px solid var(--line-hi); }
+    .masthead h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -0.01em; line-height: 1; }
+    .masthead h1 em { font-style: italic; color: var(--amber); font-weight: 400; }
+    .station { display: flex; gap: 1.4rem; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); flex-wrap: wrap; }
+    .station b { color: var(--bone); font-weight: 500; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--amber); margin-right: 0.4rem; vertical-align: middle; }
+
+    /* Sign-in strip */
+    .login-form { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: flex-end; padding: 0.8rem 1.75rem; border-bottom: 1px solid var(--line); background: var(--charcoal); }
+    .field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+    .field label { font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+    input { background: var(--ink); border: 1px solid var(--line-hi); border-radius: 0; padding: 0.55rem 0.7rem; font-family: var(--mono); font-size: 0.92rem; width: 100%; }
+    input:focus { outline: none; border-color: var(--amber); }
+    .login-form .field { flex: 1 1 180px; }
+    .login-status { font-size: 0.85rem; color: var(--muted); padding-bottom: 0.55rem; min-height: 1.2em; }
+    .login-status.error { color: var(--crimson); }
+
+    .btn { background: var(--amber); color: var(--ink); border: none; border-radius: 0; padding: 0.62rem 1.1rem; font-family: var(--label); font-weight: 600; font-size: 0.98rem; letter-spacing: 0.02em; cursor: pointer; }
+    .btn:hover { background: #fb8a3d; }
+    .btn:disabled { opacity: 0.5; cursor: wait; }
+    .btn.ghost { background: transparent; color: var(--bone); border: 1px solid var(--line-hi); }
+    .btn.ghost:hover { border-color: var(--amber); color: var(--amber); background: transparent; }
+
+    /* Telemetry readouts */
+    .readouts { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+    .readout { padding: 0.8rem 1.25rem; border-right: 1px solid var(--line); }
+    .readout:last-child { border-right: none; }
+    .readout .k { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .readout .v { font-family: var(--mono); font-weight: 500; font-size: 1.9rem; line-height: 1.1; margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
+    .readout .s { font-size: 0.8rem; color: var(--muted); margin-top: 0.15rem; }
+    .v.alert { color: var(--crimson); }
+    @media (max-width: 860px) { .readouts { grid-template-columns: 1fr 1fr; } .readout:nth-child(2) { border-right: none; } .readout:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
+
+    /* Layout: verdict first (largest), map second, SOP third */
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+    .panel { padding: 1.4rem 1.75rem; min-width: 0; }
+    .panel + .panel { border-left: 1px solid var(--line); }
+    @media (max-width: 960px) { .panel + .panel { border-left: none; border-top: 1px solid var(--line); } }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+    .panel-head h2 { font-family: var(--serif); font-weight: 600; font-size: 1.45rem; letter-spacing: -0.005em; }
+    .panel-head .meta { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+    .index { font-family: var(--mono); font-size: 0.78rem; color: var(--amber); margin-right: 0.5rem; }
+
+    /* Verdict: the decision, front and centre */
+    .verdict { border-top: 3px solid var(--line-hi); padding-top: 1rem; }
+    .verdict.hazard { border-top-color: var(--crimson); }
+    .verdict.watch { border-top-color: var(--amber); }
+    .verdict.clear { border-top-color: var(--clear); }
+    .verdict-class { font-family: var(--serif); font-weight: 700; font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.05; letter-spacing: -0.015em; }
+    .verdict.hazard .verdict-class { color: var(--crimson); }
+    .verdict.watch .verdict-class { color: var(--amber); }
+    .verdict-status { display: inline-block; margin-top: 0.6rem; font-family: var(--mono); font-size: 0.82rem; padding: 0.25rem 0.55rem; border: 1px solid var(--line-hi); color: var(--bone); }
+    .verdict.hazard .verdict-status { border-color: var(--crimson); color: var(--crimson); }
+    .verdict.watch .verdict-status { border-color: var(--amber); color: var(--amber); }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); margin-top: 1.1rem; }
+    .fact { padding: 0.7rem 0.8rem; border-right: 1px solid var(--line); min-width: 0; }
+    .fact:last-child { border-right: none; }
+    .fact .fl { font-size: 0.74rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+    .fact .fv { font-family: var(--mono); font-size: 1.05rem; margin-top: 0.15rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .rationale { font-family: var(--serif); font-size: 1.05rem; line-height: 1.6; color: #e4e3dc; margin-top: 1.1rem; max-width: 62ch; }
+    .rule-line { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); margin-top: 0.9rem; }
+    .placeholder { font-family: var(--serif); font-style: italic; font-size: 1.05rem; color: var(--muted); line-height: 1.6; max-width: 52ch; }
+    .error { color: var(--crimson); font-size: 0.95rem; }
+
+    /* Inputs and presets */
+    .inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-top: 1.2rem; }
+    .presets { display: flex; flex-wrap: wrap; border: 1px solid var(--line-hi); width: fit-content; max-width: 100%; margin-top: 1.2rem; }
+    .preset-btn { background: transparent; border: none; border-right: 1px solid var(--line-hi); padding: 0.45rem 0.75rem; font-size: 0.85rem; cursor: pointer; color: var(--bone); }
+    .preset-btn:last-child { border-right: none; }
+    .preset-btn:hover { background: var(--charcoal); color: var(--amber); }
+    .verify-row { margin-top: 1rem; }
+    .verify-row .btn { width: 100%; text-align: left; }
+    @media (max-width: 560px) { .inputs { grid-template-columns: 1fr; } }
+
+    /* Map */
+    #map { height: 390px; width: 100%; border: 1px solid var(--line-hi); background: #0d0d0c; }
+    .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(0.72) contrast(1.1); }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--charcoal); color: var(--bone); border: 1px solid var(--line-hi); border-radius: 0; box-shadow: none; }
+    .leaflet-popup-content { font-size: 0.86rem; margin: 0.7rem 0.9rem; }
+    .leaflet-control-attribution { background: rgba(17,17,16,0.85) !important; color: var(--muted) !important; font-size: 0.65rem; }
+    .leaflet-control-attribution a { color: var(--muted) !important; }
+    .map-legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--muted); margin-top: 0.7rem; }
+    .map-legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 0.4rem; border-radius: 50%; vertical-align: middle; background: var(--muted); }
+    .map-legend .lg-alert::before { background: var(--crimson); }
+    .map-legend .lg-watch::before { background: var(--amber); }
+    .map-legend .lg-clear::before { background: var(--clear); }
+    .map-legend .lg-hub::before { background: transparent; border: 1px solid var(--amber); border-radius: 0; }
+
+    /* SOP copilot, full width */
+    .sop { border-top: 1px solid var(--line); padding: 1.4rem 1.75rem 1.8rem; }
+    .sop-row { display: flex; gap: 0; max-width: 960px; }
+    .sop-row input { flex: 1; border-right: none; }
+    .sop-row .btn { white-space: nowrap; }
+    .sop-body { margin-top: 1.1rem; max-width: 70ch; display: flex; flex-direction: column; gap: 0.9rem; }
+    .sop-answer { font-family: var(--serif); font-size: 1.12rem; line-height: 1.65; color: #ecebe6; white-space: pre-line; }
+    .citation { border-left: 2px solid var(--amber); padding: 0.45rem 0.85rem; background: var(--charcoal); }
+    .citation .cit-head { font-family: var(--mono); font-size: 0.8rem; color: var(--amber); }
+    .citation .cit-body { font-family: var(--serif); font-size: 0.95rem; color: var(--muted); margin-top: 0.2rem; line-height: 1.5; }
+    .sop-foot { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+
+    details { margin-top: 0.6rem; }
+    details summary { cursor: pointer; font-size: 0.82rem; color: var(--muted); }
+    details summary:hover { color: var(--amber); }
+    details pre { font-family: var(--mono); font-size: 0.76rem; color: var(--muted); margin-top: 0.5rem; overflow-x: auto; background: var(--ink); padding: 0.7rem; border: 1px solid var(--line); }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand"><h1>FlareGuard — ThermoVerify AI + MCP</h1></div>
-    <span class="stage-pill">4-Stage Pipeline: WGS84 Spatial &rarr; 21d DBSCAN/MAD &rarr; Rule Engine &rarr; NDMA Hybrid RAG</span>
+  <header class="masthead">
+    <h1>FlareGuard <em>thermal verification</em></h1>
+    <div class="station">
+      <span><span class="live-dot" aria-hidden="true"></span><b>Live console</b></span>
+      <span>Clock <b id="clock">--:--:-- UTC</b></span>
+      <span>Verified <b id="audit-ts">awaiting telemetry</b></span>
+    </div>
   </header>
 
-  <section class="kpi-grid">
-    <div class="kpi-card"><div class="label">Monitored Facilities</div><div class="value" id="kpi-facilities">0</div><div class="sub">Registered OSM Industrial Zones</div></div>
-    <div class="kpi-card"><div class="label">Verified Detections</div><div class="value" id="kpi-events">0</div><div class="sub">Audited Satellite Passes</div></div>
-    <div class="kpi-card"><div class="label">Confirmed Anomalies</div><div class="value" style="color:var(--danger)" id="kpi-anomalies">0</div><div class="sub">Active Emergency Dispatches</div></div>
-    <div class="kpi-card"><div class="label">Alert Suppression Rate</div><div class="value" style="color:var(--safe)" id="kpi-rate">0%</div><div class="sub" id="kpi-suppressed-sub">0 False Alarms Suppressed</div></div>
+  <section aria-label="Operator sign-in">
+    <form id="login-form" class="login-form" onsubmit="signIn(event)">
+      <div class="field"><label for="op-user">Operator</label><input id="op-user" name="username" autocomplete="username" required minlength="3" /></div>
+      <div class="field"><label for="op-pass">Password</label><input id="op-pass" name="password" type="password" autocomplete="current-password" required minlength="6" /></div>
+      <button class="btn" id="login-btn" type="submit">Sign in</button>
+      <span id="login-status" class="login-status" role="status">Sign in to load live telemetry and protocol guidance.</span>
+    </form>
+  </section>
+
+  <section class="readouts" aria-label="Summary figures">
+    <div class="readout"><div class="k">Facilities monitored</div><div class="v" id="kpi-facilities">0</div><div class="s">OSM industrial zones</div></div>
+    <div class="readout"><div class="k">Verified detections</div><div class="v" id="kpi-events">0</div><div class="s">Audited satellite passes</div></div>
+    <div class="readout"><div class="k">Confirmed anomalies</div><div class="v alert" id="kpi-anomalies">0</div><div class="s">Active dispatches</div></div>
+    <div class="readout"><div class="k">Alerts suppressed</div><div class="v" id="kpi-rate">0%</div><div class="s" id="kpi-suppressed-sub">0 false alarms suppressed</div></div>
   </section>
 
   <main class="workspace">
-    <div class="card">
-      <div class="card-header">
-        <h2>Geospatial Industrial Polygon &amp; Thermal Feed Map</h2>
-        <span style="font-size:0.75rem; color:var(--muted);" id="map-status">Initializing GIS layer...</span>
+    <section class="panel" aria-labelledby="verdict-title">
+      <div class="panel-head">
+        <h2 id="verdict-title"><span class="index">01</span>Verdict</h2>
+        <span class="meta">Deterministic rules first</span>
       </div>
-      <div id="map"></div>
-      <div class="preset-row">
-        <button class="preset-btn" onclick="fillPreset(17.5325, 78.2645, 172.0)">Patancheru Chemical Anomaly (172 MW)</button>
-        <button class="preset-btn" onclick="fillPreset(22.3450, 69.8520, 46.5)">Jamnagar Routine Flare (46.5 MW)</button>
-        <button class="preset-btn" onclick="fillPreset(18.3200, 82.8700, 145.0)">Araku Forest Burn (145 MW)</button>
+      <div id="verify-card-container">
+        <p class="placeholder">Pick a scenario or enter coordinates, then run the check. The verdict, its rule, and the reasoning appear here before anything else.</p>
       </div>
-      <div class="inputs-grid">
-        <div class="field-group"><label for="lat">Latitude (&deg;N)</label><input id="lat" type="number" step="0.0001" value="17.5325" /></div>
-        <div class="field-group"><label for="lon">Longitude (&deg;E)</label><input id="lon" type="number" step="0.0001" value="78.2645" /></div>
-        <div class="field-group"><label for="frp">Fire Radiative Power (MW)</label><input id="frp" type="number" step="0.5" value="172.0" /></div>
-      </div>
-      <button class="primary-btn" id="verify-btn" onclick="submitHotspot()">Run 4-Stage Verification &amp; Protocol Lookup</button>
-    </div>
 
-    <div class="card">
-      <div class="card-header">
-        <h2>Incident Verification Audit</h2>
-        <span style="font-size:0.75rem; color:var(--muted);" id="audit-ts">Awaiting telemetry</span>
+      <div class="presets" role="group" aria-label="Scenario presets">
+        <button class="preset-btn" type="button" onclick="fillPreset(17.5325, 78.2645, 172.0)">Patancheru chemical, 172 MW</button>
+        <button class="preset-btn" type="button" onclick="fillPreset(22.3450, 69.8520, 46.5)">Jamnagar routine flare, 46.5 MW</button>
+        <button class="preset-btn" type="button" onclick="fillPreset(18.3200, 82.8700, 145.0)">Araku forest burn, 145 MW</button>
       </div>
-      <div id="verify-card-container" class="audit-card">
-        <div class="rationale-text">Select a scenario preset or enter satellite coordinates to inspect Stage 1&ndash;3 spatial/temporal classification.</div>
+      <div class="inputs">
+        <div class="field"><label for="lat">Latitude °N</label><input id="lat" type="number" step="0.0001" value="17.5325" /></div>
+        <div class="field"><label for="lon">Longitude °E</label><input id="lon" type="number" step="0.0001" value="78.2645" /></div>
+        <div class="field"><label for="frp">Fire radiative power, MW</label><input id="frp" type="number" step="0.5" value="172.0" /></div>
       </div>
-      <div class="card-header"><h2>Stage 4: Citation-Grounded NDMA SOP Copilot</h2></div>
-      <div style="display:flex; gap:0.55rem; width:100%;">
-        <input id="sop-query" style="flex:1;" placeholder="Ask NDMA chemical, refinery, thermal, or wildfire SOPs..." />
-        <button class="primary-btn" id="sop-btn" onclick="askSop()">Query SOP</button>
+      <div class="verify-row">
+        <button class="btn" id="verify-btn" type="button" onclick="submitHotspot()">Run verification</button>
       </div>
-      <div id="sop-card-container" class="sop-panel">
-        <div class="rationale-text">Page-cited NDMA emergency response protocols will render here.</div>
+    </section>
+
+    <section class="panel" aria-labelledby="map-title">
+      <div class="panel-head">
+        <h2 id="map-title"><span class="index">02</span>Map</h2>
+        <span class="meta" id="map-status">Loading map layer</span>
       </div>
-    </div>
+      <div id="map" role="region" aria-label="Facility and hotspot map"></div>
+      <div class="map-legend" aria-hidden="true">
+        <span class="lg-hub">Industrial zone</span>
+        <span class="lg-alert">Confirmed anomaly</span>
+        <span class="lg-watch">Buffer watch</span>
+        <span class="lg-clear">Suppressed</span>
+      </div>
+    </section>
   </main>
 
-<script>
+  <section class="sop" aria-labelledby="sop-title">
+    <div class="panel-head">
+      <h2 id="sop-title"><span class="index">03</span>Protocol copilot</h2>
+      <span class="meta">Answers cite page numbers from the NDMA-based source set</span>
+    </div>
+    <div class="sop-row">
+      <label class="sr-only" for="sop-query">Protocol question</label>
+      <input id="sop-query" placeholder="Ask about containment, evacuation, or foam for a hazard" />
+      <button class="btn" id="sop-btn" type="button" onclick="askSop()">Ask</button>
+    </div>
+    <div id="sop-card-container" class="sop-body">
+      <p class="placeholder">Protocol answers and their page citations appear here. Sign in first.</p>
+    </div>
+  </section>
+
+  <script>
     let map = null;
-    let markerLayer = null;
+    let facilityLayer = null;
+    let hotspotLayer = null;
+    let authToken = null;
+
+    // Escape anything from the server before it is written into markup.
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // Every /api/v1 request carries the operator's bearer token. The token lives in memory only.
+    function authHeaders(extra) {
+      const headers = Object.assign({}, extra || {});
+      if (authToken) headers["Authorization"] = "Bearer " + authToken;
+      return headers;
+    }
+
+    function setLoginStatus(message, isError) {
+      const el = document.getElementById("login-status");
+      el.textContent = message;
+      el.className = isError ? "login-status error" : "login-status";
+    }
+
+    async function signIn(event) {
+      event.preventDefault();
+      const btn = document.getElementById("login-btn");
+      btn.disabled = true;
+      try {
+        const username = document.getElementById("op-user").value.trim();
+        const password = document.getElementById("op-pass").value;
+        const res = await fetch("/auth/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: username, password: password })
+        });
+        if (res.status === 401) { setLoginStatus("Sign-in failed. Check the username and password.", true); return; }
+        if (res.status === 429) { setLoginStatus("Too many failed attempts. Wait a minute and try again.", true); return; }
+        if (!res.ok) { setLoginStatus("Sign-in unavailable (HTTP " + res.status + "). Try again shortly.", true); return; }
+        const body = await res.json();
+        authToken = body.access_token;
+        document.getElementById("op-pass").value = "";
+        setLoginStatus("Signed in as " + username + ".", false);
+        await refreshDashboard();
+      } catch (err) {
+        console.error(err);
+        setLoginStatus("Network error while signing in.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderApiError(containerId, res) {
+      const message = res.status === 401
+        ? "You are not signed in, or your session has expired. Sign in again to continue."
+        : "Request failed with HTTP " + res.status + ". Check that the FlareGuard API is running.";
+      document.getElementById(containerId).innerHTML = '<p class="error">' + esc(message) + '</p>';
+    }
+
+    function tickClock() {
+      document.getElementById("clock").textContent = new Date().toISOString().slice(11, 19) + " UTC";
+    }
 
     function initMap() {
       const statusEl = document.getElementById("map-status");
       if (typeof L === "undefined") {
-        statusEl.textContent = "Offline mode (Leaflet CDN unavailable)";
+        statusEl.textContent = "Map offline: Leaflet did not load";
         return;
       }
       map = L.map("map").setView([20.5937, 78.9629], 5);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "&copy; OpenStreetMap contributors"
       }).addTo(map);
-      markerLayer = L.layerGroup().addTo(map);
-      statusEl.textContent = "WGS84 Live Layer Active";
+      facilityLayer = L.layerGroup().addTo(map);
+      hotspotLayer = L.layerGroup().addTo(map);
+      statusEl.textContent = "WGS84 · live";
     }
 
     function fillPreset(lat, lon, frp) {
@@ -137,53 +307,67 @@
     }
 
     async function refreshDashboard() {
+      if (!authToken) return;
       try {
-        const statsRes = await fetch("/api/v1/stats");
+        const statsRes = await fetch("/api/v1/stats", { headers: authHeaders() });
         if (statsRes.ok) {
           const s = await statsRes.json();
           document.getElementById("kpi-facilities").textContent = s.facilities_monitored;
           document.getElementById("kpi-events").textContent = s.total_events;
           document.getElementById("kpi-anomalies").textContent = s.confirmed_anomalies;
           document.getElementById("kpi-rate").textContent = s.suppression_rate_pct + "%";
-          document.getElementById("kpi-suppressed-sub").textContent = s.suppressed_false_positives + " False Alarms Suppressed";
+          document.getElementById("kpi-suppressed-sub").textContent = s.suppressed_false_positives + " false alarms suppressed";
         }
       } catch (err) { console.error(err); }
 
       if (!map) return;
       try {
-        const facRes = await fetch("/api/v1/facilities");
+        const facRes = await fetch("/api/v1/facilities", { headers: authHeaders() });
         if (facRes.ok) {
           const geojson = await facRes.json();
+          facilityLayer.clearLayers();
           L.geoJSON(geojson, {
-            style: { color: "#38bdf8", weight: 2, fillOpacity: 0.22 },
+            style: { color: "#f97316", weight: 1.2, fillOpacity: 0.08, dashArray: "4 3" },
             onEachFeature: (feature, layer) => {
               const p = feature.properties;
-              layer.bindPopup("<b>" + p.name + "</b><br/>ID: " + p.id + "<br/>Type: " + p.facility_type + "<br/>Expected Flare: " + p.expected_flare_frp_mw + " MW");
+              layer.bindPopup(
+                "<b>" + esc(p.name) + "</b><br/>ID: " + esc(p.id) +
+                "<br/>Type: " + esc(p.facility_type) +
+                "<br/>Expected flare: " + esc(p.expected_flare_frp_mw) + " MW"
+              );
             }
-          }).addTo(map);
+          }).addTo(facilityLayer);
         }
       } catch (err) { console.error(err); }
     }
 
     function renderVerificationCard(data) {
       const container = document.getElementById("verify-card-container");
-      const isDanger = data.classification === "CONFIRMED_INDUSTRIAL_ANOMALY";
-      const isWarn = data.classification === "BUFFER_ZONE_WATCH";
-      const bannerClass = isDanger ? "verdict-danger" : isWarn ? "verdict-warn" : "verdict-safe";
-      const statusBadge = data.alert_suppressed ? "ALERT SUPPRESSED" : "DISPATCH ACTIVE";
-      const distText = data.distance_to_facility_m === null ? "Outside Buffer" : data.distance_to_facility_m === 0 ? "Inside Polygon (0m)" : Math.round(data.distance_to_facility_m) + "m";
+      const cls = data.classification;
+      const tone = cls === "CONFIRMED_INDUSTRIAL_ANOMALY" ? "hazard" : cls === "BUFFER_ZONE_WATCH" ? "watch" : "clear";
+      const status = data.alert_suppressed ? "Alert suppressed" : "Dispatch active";
+      const boundary = data.distance_to_facility_m === null || data.distance_to_facility_m === undefined
+        ? "Outside buffer"
+        : data.distance_to_facility_m === 0 ? "Inside polygon" : Math.round(data.distance_to_facility_m) + " m";
+      const persistence = Number(data.persistence_ratio);
+      const z = Number(data.frp_zscore);
 
-      document.getElementById("audit-ts").textContent = "Verified: " + new Date().toUTCString();
+      document.getElementById("audit-ts").textContent = new Date().toISOString().slice(11, 19) + " UTC";
       container.innerHTML =
-        '<div class="verdict-banner ' + bannerClass + '"><span>' + data.classification + '</span><span>' + statusBadge + '</span></div>' +
-        '<div class="metrics-strip">' +
-          '<div class="metric-pill"><div class="m-label">Facility Attribution</div><div class="m-val">' + (data.facility_id || "None (Outside Zone)") + '</div></div>' +
-          '<div class="metric-pill"><div class="m-label">21d Persistence</div><div class="m-val">' + (data.persistence_ratio * 100).toFixed(1) + '%</div></div>' +
-          '<div class="metric-pill"><div class="m-label">MAD FRP Z-Score</div><div class="m-val">' + data.frp_zscore.toFixed(2) + '</div></div>' +
-        '</div>' +
-        '<div class="rationale-text">' + (data.rationale || "") + '</div>' +
-        '<div class="meta-footer"><span>Rule: <b>' + data.rule_triggered + '</b> &bull; Boundary: ' + distText + '</span><span>Sensor: VIIRS_SNPP (92% conf)</span></div>' +
-        '<details><summary>Inspect Raw Telemetry JSON</summary><pre>' + JSON.stringify(data, null, 2) + '</pre></details>';
+        '<div class="verdict ' + tone + '">' +
+          '<div class="verdict-class">' + esc(cls.replace(/_/g, " ").toLowerCase()) + '</div>' +
+          '<span class="verdict-status">' + esc(status) + '</span>' +
+          '<div class="facts">' +
+            '<div class="fact"><div class="fl">Facility</div><div class="fv">' + esc(data.facility_id || "none in zone") + '</div></div>' +
+            '<div class="fact"><div class="fl">Boundary</div><div class="fv">' + esc(boundary) + '</div></div>' +
+            '<div class="fact"><div class="fl">Persistence · z</div><div class="fv">' +
+              (Number.isFinite(persistence) ? (persistence * 100).toFixed(1) + "%" : "n/a") + " · " +
+              (Number.isFinite(z) ? z.toFixed(2) : "n/a") + '</div></div>' +
+          '</div>' +
+          '<p class="rationale">' + esc(data.rationale || "") + '</p>' +
+          '<p class="rule-line">Rule ' + esc(data.rule_triggered) + '</p>' +
+          '<details><summary>Raw telemetry</summary><pre>' + esc(JSON.stringify(data, null, 2)) + '</pre></details>' +
+        '</div>';
 
       if (data.sop_copilot) renderSopCard(data.sop_copilot);
     }
@@ -192,72 +376,88 @@
       const container = document.getElementById("sop-card-container");
       const citations = data.citations || [];
       const citationsHtml = citations.map(c =>
-        '<div class="citation-card"><div class="cit-head">' + c.doc_id + ' &bull; Page ' + c.page_number + ' &mdash; ' + c.section_title + '</div><div class="cit-body">' + c.excerpt + '...</div></div>'
+        '<div class="citation"><div class="cit-head">' + esc(c.doc_id) + ' · page ' + esc(c.page_number) + ' · ' + esc(c.section_title) + '</div><div class="cit-body">' + esc(c.excerpt) + '…</div></div>'
       ).join("");
 
       container.innerHTML =
-        '<div class="meta-footer"><span>Engine: <b>' + data.model_used + '</b></span><span>Latency: ' + data.latency_ms + ' ms &bull; Citations: ' + citations.length + '</span></div>' +
-        '<div class="sop-answer">' + data.answer + '</div>' +
+        '<p class="sop-answer">' + esc(data.answer) + '</p>' +
         citationsHtml +
-        '<details><summary>Inspect Raw SOP JSON</summary><pre>' + JSON.stringify(data, null, 2) + '</pre></details>';
+        '<div class="sop-foot">Engine ' + esc(data.model_used) + ' · ' + esc(data.latency_ms) + ' ms · ' + citations.length + ' citations</div>' +
+        '<details><summary>Raw protocol JSON</summary><pre>' + esc(JSON.stringify(data, null, 2)) + '</pre></details>';
+    }
+
+    function showError(containerId, message) {
+      document.getElementById(containerId).innerHTML = '<p class="error">' + esc(message) + '</p>';
     }
 
     async function submitHotspot() {
       const btn = document.getElementById("verify-btn");
+      if (!authToken) { renderApiError("verify-card-container", { status: 401 }); return; }
       btn.disabled = true;
-      btn.textContent = "Running Stages 1-4...";
+      btn.textContent = "Running verification…";
       try {
         const lat = parseFloat(document.getElementById("lat").value);
         const lon = parseFloat(document.getElementById("lon").value);
         const frp = parseFloat(document.getElementById("frp").value);
         const res = await fetch("/api/v1/verify?include_sop=true", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ latitude: lat, longitude: lon, frp_mw: frp, brightness_k: 365.0, confidence: 92, satellite: "VIIRS_SNPP", acquired_at: new Date().toISOString() })
         });
+        if (!res.ok) { renderApiError("verify-card-container", res); return; }
         const data = await res.json();
         renderVerificationCard(data);
 
-        if (map && markerLayer) {
-          const color = data.classification === "CONFIRMED_INDUSTRIAL_ANOMALY" ? "#ef4444" : data.classification === "BUFFER_ZONE_WATCH" ? "#f59e0b" : "#10b981";
-          L.circleMarker([lat, lon], { radius: 9, color: color, fillColor: color, fillOpacity: 0.85 })
-            .addTo(markerLayer)
-            .bindPopup("<b>" + data.classification + "</b><br/>Rule: " + data.rule_triggered + "<br/>MAD Z-Score: " + data.frp_zscore.toFixed(2))
+        const color = data.classification === "CONFIRMED_INDUSTRIAL_ANOMALY" ? "#dc2626" : data.classification === "BUFFER_ZONE_WATCH" ? "#f97316" : "#c9c7bd";
+        if (map && hotspotLayer) {
+          hotspotLayer.clearLayers();
+          L.circleMarker([lat, lon], { radius: 9, color: color, fillColor: color, fillOpacity: 0.85, weight: 2 })
+            .addTo(hotspotLayer)
+            .bindPopup("<b>" + esc(data.classification) + "</b><br/>Rule: " + esc(data.rule_triggered))
             .openPopup();
-          map.setView([lat, lon], 13);
+          map.setView([lat, lon], 12);
         }
         await refreshDashboard();
+      } catch (err) {
+        console.error(err);
+        showError("verify-card-container", err.message || "Verification failed. Check your connection and try again.");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Run 4-Stage Verification & Protocol Lookup";
+        btn.textContent = "Run verification";
       }
     }
 
     async function askSop() {
       const btn = document.getElementById("sop-btn");
+      const query = document.getElementById("sop-query").value.trim();
+      if (!query) { showError("sop-card-container", "Enter a question about a protocol first."); return; }
+      if (!authToken) { renderApiError("sop-card-container", { status: 401 }); return; }
       btn.disabled = true;
-      btn.textContent = "Retrieving...";
+      btn.textContent = "Retrieving…";
       try {
-        const query = document.getElementById("sop-query").value;
         const res = await fetch("/api/v1/sop/query", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ query: query, top_k: 2 })
         });
-        const data = await res.json();
-        renderSopCard(data);
+        if (!res.ok) { renderApiError("sop-card-container", res); return; }
+        renderSopCard(await res.json());
+      } catch (err) {
+        console.error(err);
+        showError("sop-card-container", err.message || "Protocol lookup failed. Try again.");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Query SOP";
+        btn.textContent = "Ask";
       }
     }
 
     document.addEventListener("DOMContentLoaded", async () => {
-      document.getElementById("sop-query").value = "What is the evacuation perimeter and foam protocol for Patancheru chemical fire?";
+      document.getElementById("sop-query").value = "What is the evacuation perimeter and foam protocol for a chemical fire?";
+      tickClock();
+      setInterval(tickClock, 1000);
       initMap();
       await refreshDashboard();
     });
   </script>
 </body>
 </html>
-
