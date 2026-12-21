@@ -85,8 +85,10 @@ class FirmsIngestRequest(BaseModel):
     @field_validator("bbox")
     @classmethod
     def validate_wgs84_bbox(cls, value: str) -> str:
-        """Ensure bbox contains four finite WGS84 coordinates (min_lon,min_lat,max_lon,max_lat)."""
-        parts = [p.strip() for p in value.split(",")]
+        """Ensure bbox contains four comma-separated WGS84 coordinates with no whitespace"""
+        if any(ch.isspace() for ch in value):
+            raise ValueError("bbox must not contain whitespace: min_lon,min_lat,max_lon,max_lat")
+        parts = value.split(",")
         if len(parts) != 4:
             raise ValueError(
                 "bbox must be 4 comma-separated numbers: min_lon,min_lat,max_lon,max_lat"

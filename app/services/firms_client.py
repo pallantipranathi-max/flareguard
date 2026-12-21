@@ -8,6 +8,7 @@ and FlareGuard normalized CSV exports, converting rows into validated Pydantic s
 import csv
 import io
 import time
+from collections import OrderedDict
 from datetime import UTC, datetime
 
 import httpx
@@ -19,7 +20,10 @@ from app.schemas.telemetry import HotspotIngestRequest
 
 FIRMS_AREA_API_BASE = "https://firms.modaps." + "eosdis.nasa.gov/api/area/csv"
 FIRMS_CACHE_TTL_SECONDS = 300.0  # 5-minute TTL cache per (bbox, days) to protect NASA quota
-_firms_live_cache: dict[tuple[str, int], tuple[float, list[HotspotIngestRequest]]] = {}
+FIRMS_CACHE_MAX_ENTRIES = 64  # Bounded LRU ceiling to prevent unbounded memory growth (C7)
+_firms_live_cache: OrderedDict[tuple[str, str, int], tuple[float, list[HotspotIngestRequest]]] = (
+    OrderedDict()
+)
 
 _CONFIDENCE_TEXT_MAP: dict[str, int] = {
     "l": 20,
@@ -93,7 +97,7 @@ async def fetch_live_firms_hotspots(
     days: int = 1,
     settings: Settings | None = None,
 ) -> list[HotspotIngestRequest]:
-    """Fetch near-real-time VIIRS hotspots from NASA FIRMS Area API with 5-minute TTL cache."""
+    """Fetch near-real-time VIIRS hotspots from NASA FIRMS Area API with bounded LRU TTL cache."""
     cfg = settings or get_settings()
     if not cfg.NASA_FIRMS_MAP_KEY:
         raise InvalidTelemetryError("NASA_FIRMS_MAP_KEY is not configured in environment.")
@@ -101,8 +105,11 @@ async def fetch_live_firms_hotspots(
     cache_key = (cfg.NASA_FIRMS_MAP_KEY, bbox, days)
     now = time.monotonic()
     cached = _firms_live_cache.get(cache_key)
-    if cached is not None and (now - cached[0]) < FIRMS_CACHE_TTL_SECONDS:
-        return list(cached[1])
+    if cached is not None:
+        if (now - cached[0]) < FIRMS_CACHE_TTL_SECONDS:
+            _firms_live_cache.move_to_end(cache_key)
+            return list(cached[1])
+        _firms_live_cache.pop(cache_key, None)
 
     url = f"{FIRMS_AREA_API_BASE}/{cfg.NASA_FIRMS_MAP_KEY}/VIIRS_SNPP_NRT/{bbox}/{days}"
     try:
@@ -115,4 +122,7 @@ async def fetch_live_firms_hotspots(
 
     parsed = parse_firms_csv(response.text)
     _firms_live_cache[cache_key] = (now, parsed)
+    _firms_live_cache.move_to_end(cache_key)
+    while len(_firms_live_cache) > FIRMS_CACHE_MAX_ENTRIES:
+        _firms_live_cache.popitem(last=False)
     return list(parsed)

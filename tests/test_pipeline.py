@@ -6,12 +6,12 @@ from collections.abc import Generator
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.base import Base
-from app.db.models import Facility
-from app.engine.pipeline import verify_and_persist_hotspot
+from app.db.models import Facility, ThermalHotspot, VerificationEvent
+from app.engine.pipeline import _load_candidate_facilities, verify_and_persist_hotspot
 from app.schemas.telemetry import HotspotIngestRequest
 
 
@@ -102,9 +102,6 @@ def test_pipeline_suppresses_araku_non_industrial_wildfire(seeded_db: Session) -
 
 def test_pipeline_ignores_colliding_client_hotspot_ids(seeded_db: Session) -> None:
     """Reusing a client-supplied ID for a distinct detection never raises IntegrityError."""
-    from app.engine.pipeline import verify_and_persist_hotspot
-    from app.schemas.telemetry import HotspotIngestRequest
-
     first = verify_and_persist_hotspot(
         db=seeded_db,
         payload=HotspotIngestRequest(
@@ -132,3 +129,76 @@ def test_pipeline_ignores_colliding_client_hotspot_ids(seeded_db: Session) -> No
         ),
     )
     assert first.hotspot.id != second.hotspot.id
+
+
+def test_pipeline_deduplicates_rounded_coordinates_and_orphan_hotspots(seeded_db: Session) -> None:
+    """Duplicate detections with 5-decimal rounding or missing events never insert extra rows."""
+    ts = datetime(2026, 12, 19, 9, 30, tzinfo=UTC)
+    first = verify_and_persist_hotspot(
+        seeded_db,
+        HotspotIngestRequest(
+            latitude=17.532501,
+            longitude=78.264501,
+            frp_mw=170.0,
+            brightness_k=365.0,
+            confidence=91,
+            satellite="VIIRS_SNPP",
+            acquired_at=ts,
+        ),
+    )
+    duplicate = verify_and_persist_hotspot(
+        seeded_db,
+        HotspotIngestRequest(
+            latitude=17.532504,
+            longitude=78.264504,
+            frp_mw=170.0,
+            brightness_k=365.0,
+            confidence=91,
+            satellite="VIIRS_SNPP",
+            acquired_at=ts,
+        ),
+    )
+    assert duplicate.hotspot.id == first.hotspot.id
+    assert duplicate.event.id == first.event.id
+
+    # Simulate an incomplete hotspot row without a verification event
+    orphan_ts = datetime(2026, 12, 19, 10, 30, tzinfo=UTC)
+    orphan = ThermalHotspot(
+        id="HS-ORPHAN-01",
+        latitude=17.5325,
+        longitude=78.2645,
+        frp_mw=160.0,
+        brightness_k=360.0,
+        confidence=90,
+        satellite="VIIRS_SNPP",
+        acquired_at=orphan_ts,
+    )
+    seeded_db.add(orphan)
+    seeded_db.commit()
+
+    recovered = verify_and_persist_hotspot(
+        seeded_db,
+        HotspotIngestRequest(
+            latitude=17.5325,
+            longitude=78.2645,
+            frp_mw=160.0,
+            brightness_k=360.0,
+            confidence=90,
+            satellite="VIIRS_SNPP",
+            acquired_at=orphan_ts,
+        ),
+    )
+    assert recovered.hotspot.id == "HS-ORPHAN-01"
+    total_matching = seeded_db.scalar(
+        select(func.count(ThermalHotspot.id)).where(ThermalHotspot.acquired_at == orphan_ts)
+    )
+    assert total_matching == 1
+    assert seeded_db.scalar(
+        select(VerificationEvent).where(VerificationEvent.hotspot_id == "HS-ORPHAN-01")
+    )
+
+
+def test_load_candidate_facilities_filters_by_bounding_box(seeded_db: Session) -> None:
+    """Only facilities within 0.50 deg of target coordinates are loaded ."""
+    near_hyderabad = _load_candidate_facilities(seeded_db, latitude=17.5325, longitude=78.2645)
+    assert [f.id for f in near_hyderabad] == ["OSM-HYD-PATANCHERU"]

@@ -31,6 +31,12 @@ jobs:
       - name: Run linter with Ruff
         run: ruff check .
 
+      - name: Run Bandit SAST security scan
+        run: |
+          pip install bandit pip-audit
+          bandit -ll -r app mcp_server
+          pip-audit -r requirements.txt
+
       - name: Run Pytest suite with 90% coverage gate
         env:
           JWT_SECRET_KEY: ci-test-secret-key-not-for-production

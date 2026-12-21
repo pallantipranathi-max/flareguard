@@ -24,5 +24,11 @@ services:
       OPERATOR_PASSWORD_HASH: ${OPERATOR_PASSWORD_HASH:?OPERATOR_PASSWORD_HASH must be set}
       NASA_FIRMS_MAP_KEY: ${NASA_FIRMS_MAP_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
     ports:
       - "8000:8000"

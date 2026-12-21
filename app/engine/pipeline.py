@@ -13,7 +13,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 # ~0.25 degrees (~27 km) SQL pre-filter window around target detection before 1.5 km DBSCAN
 BBOX_PREFILTER_DEG = 0.25
+
+# ~0.50 degrees (~55 km) SQL pre-filter window for candidate industrial facilities
+FACILITY_BBOX_PREFILTER_DEG = 0.50
 
 SUPPRESSED_VERDICTS = frozenset(
     {
@@ -48,6 +51,24 @@ class PipelineVerificationOutput:
     decision: ClassificationDecision
 
 
+def _load_candidate_facilities(
+    db: Session,
+    latitude: float,
+    longitude: float,
+) -> list[Facility]:
+    """Load facilities within a generous bounding box around the target coordinate."""
+    return list(
+        db.scalars(
+            select(Facility).where(
+                Facility.centroid_lat >= latitude - FACILITY_BBOX_PREFILTER_DEG,
+                Facility.centroid_lat <= latitude + FACILITY_BBOX_PREFILTER_DEG,
+                Facility.centroid_lon >= longitude - FACILITY_BBOX_PREFILTER_DEG,
+                Facility.centroid_lon <= longitude + FACILITY_BBOX_PREFILTER_DEG,
+            )
+        ).all()
+    )
+
+
 def verify_and_persist_hotspot(
     db: Session,
     payload: HotspotIngestRequest,
@@ -65,17 +86,22 @@ def verify_and_persist_hotspot(
     min_confidence = settings.MIN_CONFIDENCE_THRESHOLD
     acquired_utc = _ensure_utc(payload.acquired_at)
 
-    facilities = list(db.scalars(select(Facility)).all())
+    # Bounding-box pre-filter for facilities instead of loading the entire table
+    facilities = _load_candidate_facilities(
+        db=db,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+    )
 
-    # 0. Deduplicate identical satellite detections (satellite + timestamp + rounded coords)
+    # 0. Deduplicate identical satellite detections (B1 + B2: symmetric 5-decimal rounding)
+    lat_rounded = round(payload.latitude, 5)
+    lon_rounded = round(payload.longitude, 5)
     existing_hotspot = db.scalar(
         select(ThermalHotspot).where(
             ThermalHotspot.satellite == payload.satellite,
             ThermalHotspot.acquired_at == acquired_utc,
-            ThermalHotspot.latitude >= round(payload.latitude, 5) - 1e-5,
-            ThermalHotspot.latitude <= round(payload.latitude, 5) + 1e-5,
-            ThermalHotspot.longitude >= round(payload.longitude, 5) - 1e-5,
-            ThermalHotspot.longitude <= round(payload.longitude, 5) + 1e-5,
+            func.round(ThermalHotspot.latitude, 5) == lat_rounded,
+            func.round(ThermalHotspot.longitude, 5) == lon_rounded,
         )
     )
     if existing_hotspot is not None:
@@ -112,21 +138,22 @@ def verify_and_persist_hotspot(
                 persistence=persistence,
                 decision=decision,
             )
-
-    # 1. Persist incoming satellite detection
-    hotspot_id = f"HS-{uuid.uuid4().hex[:12].upper()}"
-    hotspot = ThermalHotspot(
-        id=hotspot_id,
-        latitude=payload.latitude,
-        longitude=payload.longitude,
-        frp_mw=payload.frp_mw,
-        brightness_k=payload.brightness_k,
-        confidence=payload.confidence,
-        satellite=payload.satellite,
-        acquired_at=acquired_utc,
-    )
-    db.add(hotspot)
-    db.flush()
+        # Reuse the existing hotspot record if an earlier transaction left it without an event
+        hotspot = existing_hotspot
+    else:
+        # 1. Persist incoming satellite detection
+        hotspot = ThermalHotspot(
+            id=f"HS-{uuid.uuid4().hex[:12].upper()}",
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            frp_mw=payload.frp_mw,
+            brightness_k=payload.brightness_k,
+            confidence=payload.confidence,
+            satellite=payload.satellite,
+            acquired_at=acquired_utc,
+        )
+        db.add(hotspot)
+        db.flush()
 
     # 2. Stage 1: Geodesic spatial attribution
     spatial = evaluate_spatial_context(

@@ -1,5 +1,5 @@
 """
-FastAPI application entry point for ThermoVerify AI + MCP (FlareGuard — SIH26162).
+FastAPI application entry point for ThermoVerify AI + MCP (FlareGuard).
 
 Configures application lifespan events, CORS middleware, security headers, request
 correlation IDs, payload size limits, domain exception handlers, and core routers.
@@ -52,7 +52,7 @@ app = FastAPI(
     version=settings.APP_VERSION,
     description=(
         "Deterministic-first satellite thermal hotspot verification engine, "
-        "citation-grounded NDMA RAG SOP copilot, and MCP server (SIH26162)."
+        "citation-grounded NDMA RAG SOP copilot, and MCP server."
     ),
     docs_url="/docs" if is_dev else None,
     redoc_url="/redoc" if is_dev else None,
@@ -69,7 +69,7 @@ class _PayloadTooLargeError(Exception):
 
 @app.middleware("http")
 async def add_security_and_request_id_headers(request: Request, call_next):
-    """Enforce 1 MiB streaming body limit, sanitize X-Request-ID, and set security headers."""
+    """Enforce 1 MiB body limit, sanitize X-Request-ID, and set security headers."""
     raw_req_id = request.headers.get("X-Request-ID", "").strip()
     request_id = raw_req_id if _SAFE_REQUEST_ID_RE.match(raw_req_id) else uuid.uuid4().hex[:12]
 
@@ -82,14 +82,16 @@ async def add_security_and_request_id_headers(request: Request, call_next):
         )
 
     bytes_received = 0
+    overflowed = False
     original_receive = request._receive
 
     async def limited_receive():
-        nonlocal bytes_received
+        nonlocal bytes_received, overflowed
         message = await original_receive()
         if message["type"] == "http.request":
             bytes_received += len(message.get("body", b""))
             if bytes_received > MAX_REQUEST_BODY_BYTES:
+                overflowed = True
                 raise _PayloadTooLargeError()
         return message
 
@@ -97,6 +99,13 @@ async def add_security_and_request_id_headers(request: Request, call_next):
     try:
         response = await call_next(request)
     except _PayloadTooLargeError:
+        return JSONResponse(
+            status_code=413,
+            content={"detail": "Request payload exceeds 1 MiB limit.", "request_id": request_id},
+            headers={"X-Request-ID": request_id},
+        )
+
+    if overflowed or bytes_received > MAX_REQUEST_BODY_BYTES:
         return JSONResponse(
             status_code=413,
             content={"detail": "Request payload exceeds 1 MiB limit.", "request_id": request_id},
