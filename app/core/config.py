@@ -9,11 +9,10 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = "sqlite:///./flareguard.db"
-    CHROMA_PATH: str = "./chroma_data"
 
     NASA_FIRMS_MAP_KEY: str = ""
-    LLM_API_KEY: str = ""
     GROQ_API_KEY: str = ""
+    LLM_API_KEY: str = ""
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
 
     JWT_SECRET_KEY: str = "dev-insecure-secret-change-in-production"
