@@ -245,3 +245,27 @@ def test_retention_purge_dry_run_and_delete() -> None:
         assert live_summary["hotspots_matched"] == 1
         assert db.scalar(select(func.count(ThermalHotspot.id))) == 1
         assert db.scalar(select(func.count(VerificationEvent.id))) == 1
+
+
+def test_expired_revoked_token_cleanup_and_logout_without_header() -> None:
+    """Verify expired JTI entries are pruned automatically and /auth/logout requires a token."""
+    from app.core.security import is_token_revoked, revoke_token_jti
+
+    no_auth = client.post("/auth/logout")
+    assert no_auth.status_code == 401
+
+    revoke_token_jti("expired-jti-001", exp_timestamp=1.0)
+    assert is_token_revoked("expired-jti-001") is False
+
+
+def test_retention_purge_rejects_non_positive_days() -> None:
+    """Verify purge_expired_records raises ValueError when retention_days < 1."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from data.retention import purge_expired_records
+
+    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    SessionTest = sessionmaker(bind=eng)
+    with SessionTest() as db, pytest.raises(ValueError):
+        purge_expired_records(db=db, retention_days=0, dry_run=True)
