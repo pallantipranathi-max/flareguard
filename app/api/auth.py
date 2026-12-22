@@ -1,15 +1,17 @@
 """
-JWT authentication and revocation endpoints for disaster-response operators.
+JWT authentication, durable rate limiting, and revocation endpoints for operators.
 """
 
 import hmac
-import time
-from collections import defaultdict, deque
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.security import (
@@ -19,49 +21,57 @@ from app.core.security import (
     revoke_token_jti,
     verify_access_token,
 )
+from app.db.models import LoginAttempt
+from app.db.session import SessionLocal, get_db
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 LOGIN_RATE_LIMIT_MAX_ATTEMPTS = 10
-LOGIN_RATE_LIMIT_WINDOW_SECONDS = 60.0
-_login_attempts_by_ip: dict[str, deque[float]] = defaultdict(deque)
+LOGIN_RATE_LIMIT_WINDOW_SECONDS = 60
 
 
 def reset_login_rate_limiter() -> None:
-    """Clear in-memory login attempt counters (used by test fixtures)."""
-    _login_attempts_by_ip.clear()
+    """Clear persisted login attempt counters (used by test fixtures)."""
+    try:
+        with SessionLocal() as db:
+            db.execute(delete(LoginAttempt))
+            db.commit()
+    except SQLAlchemyError:
+        pass
 
 
-def _check_login_rate_limit(client_ip: str) -> None:
+def _check_login_rate_limit(db: Session, client_ip: str) -> None:
     """Reject requests if client_ip has exceeded failed login attempts in the window."""
-    now = time.monotonic()
-    if len(_login_attempts_by_ip) > 1000:
-        stale_ips = [
-            ip
-            for ip, times in _login_attempts_by_ip.items()
-            if not times or now - times[-1] > LOGIN_RATE_LIMIT_WINDOW_SECONDS
-        ]
-        for ip in stale_ips:
-            _login_attempts_by_ip.pop(ip, None)
+    cutoff = datetime.now(UTC) - timedelta(seconds=LOGIN_RATE_LIMIT_WINDOW_SECONDS)
+    db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < cutoff))
+    db.commit()
 
-    attempts = _login_attempts_by_ip.get(client_ip)
-    if not attempts:
-        return
-    while attempts and now - attempts[0] > LOGIN_RATE_LIMIT_WINDOW_SECONDS:
-        attempts.popleft()
-    if not attempts:
-        _login_attempts_by_ip.pop(client_ip, None)
-        return
-    if len(attempts) >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS:
+    recent_count = (
+        db.scalar(
+            select(func.count(LoginAttempt.id)).where(
+                LoginAttempt.client_ip == client_ip,
+                LoginAttempt.attempted_at >= cutoff,
+            )
+        )
+        or 0
+    )
+    if recent_count >= LOGIN_RATE_LIMIT_MAX_ATTEMPTS:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many failed authentication attempts. Try again in 60 seconds.",
         )
 
 
-def _record_failed_login(client_ip: str) -> None:
-    """Record a failed login timestamp for sliding-window rate limiting."""
-    _login_attempts_by_ip[client_ip].append(time.monotonic())
+def _record_failed_login(db: Session, client_ip: str) -> None:
+    """Persist a failed login timestamp for sliding-window rate limiting."""
+    db.add(LoginAttempt(client_ip=client_ip, attempted_at=datetime.now(UTC)))
+    db.commit()
+
+
+def _clear_failed_logins(db: Session, client_ip: str) -> None:
+    """Clear failed login records for client_ip after successful authentication."""
+    db.execute(delete(LoginAttempt).where(LoginAttempt.client_ip == client_ip))
+    db.commit()
 
 
 class TokenRequest(BaseModel):
@@ -101,20 +111,21 @@ def _verify_operator_credentials(username: str, password: str, settings: Setting
 def login_for_access_token(
     payload: TokenRequest,
     request: Request,
+    db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> TokenResponse:
     """Authenticate operator credentials and issue a time-bounded JWT access token."""
     client_ip = request.client.host if request.client else "unknown"
-    _check_login_rate_limit(client_ip)
+    _check_login_rate_limit(db, client_ip)
 
     if not _verify_operator_credentials(payload.username, payload.password, settings):
-        _record_failed_login(client_ip)
+        _record_failed_login(db, client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid operator credentials.",
         )
 
-    _login_attempts_by_ip.pop(client_ip, None)
+    _clear_failed_logins(db, client_ip)
     token = create_access_token(subject=payload.username.strip(), settings=settings)
     return TokenResponse(access_token=token)
 
