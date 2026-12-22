@@ -2,7 +2,7 @@
 SQLAlchemy ORM models for FlareGuard (ThermoVerify AI — SIH26162).
 
 Defines registered OpenStreetMap industrial facilities, NASA FIRMS thermal hotspots,
-and deterministic verification audit records with bidirectional relationships.
+deterministic verification audit records, and persisted JWT revocation entries.
 """
 
 from datetime import datetime
@@ -86,3 +86,14 @@ class VerificationEvent(Base, TimestampMixin):
 
     hotspot: Mapped["ThermalHotspot"] = relationship(back_populates="verification_event")
     facility: Mapped["Facility | None"] = relationship(back_populates="verification_events")
+
+
+class RevokedToken(Base, TimestampMixin):
+    """Persisted JWT revocation record keyed by token JTI until natural expiration."""
+
+    __tablename__ = "revoked_tokens"
+
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )

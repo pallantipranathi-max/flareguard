@@ -1,8 +1,8 @@
 """
-JWT authentication, token revocation, and password hashing utilities for FlareGuard.
+JWT authentication, durable token revocation, and password hashing utilities for FlareGuard.
 
-Uses PyJWT with unique `jti` token identifiers so compromised or logged-out tokens
-can be immediately revoked before expiration.
+Uses PyJWT with unique `jti` token identifiers persisted in SQLAlchemy (`revoked_tokens`)
+so logged-out or compromised tokens remain revoked across server restarts.
 """
 
 import time
@@ -13,39 +13,81 @@ from typing import Any
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import Settings, get_settings
+from app.db.models import RevokedToken
+from app.db.session import SessionLocal
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
-# Maps revoked token JTI -> Unix expiry timestamp for automatic expired-entry cleanup
+# Fast in-memory cache backed by the durable `revoked_tokens` SQL table
 _revoked_jtis: dict[str, float] = {}
 
 
 def reset_revoked_tokens() -> None:
-    """Clear the in-memory revoked JTI registry (used by test fixtures)."""
+    """Clear in-memory and persisted revoked JTI entries (used by test fixtures)."""
     _revoked_jtis.clear()
+    try:
+        with SessionLocal() as db:
+            db.execute(delete(RevokedToken))
+            db.commit()
+    except SQLAlchemyError:
+        pass
 
 
 def revoke_token_jti(jti: str, exp_timestamp: float) -> None:
-    """Register a token JTI as revoked until its natural expiration timestamp."""
+    """Persist a token JTI as revoked until its natural expiration timestamp."""
     now = time.time()
     expired = [key for key, exp in _revoked_jtis.items() if exp <= now]
     for key in expired:
         _revoked_jtis.pop(key, None)
-    if exp_timestamp > now:
-        _revoked_jtis[jti] = exp_timestamp
+
+    if exp_timestamp <= now:
+        return
+
+    _revoked_jtis[jti] = exp_timestamp
+    now_dt = datetime.fromtimestamp(now, tz=UTC)
+    exp_dt = datetime.fromtimestamp(exp_timestamp, tz=UTC)
+    try:
+        with SessionLocal() as db:
+            db.execute(delete(RevokedToken).where(RevokedToken.expires_at <= now_dt))
+            existing = db.scalar(select(RevokedToken).where(RevokedToken.jti == jti))
+            if existing is None:
+                db.add(RevokedToken(jti=jti, expires_at=exp_dt))
+            db.commit()
+    except SQLAlchemyError:
+        pass
 
 
 def is_token_revoked(jti: str) -> bool:
-    """Return True if the given token JTI is currently in the revocation list."""
+    """Return True if the given token JTI is currently revoked in memory or database."""
+    now = time.time()
     exp = _revoked_jtis.get(jti)
-    if exp is None:
+    if exp is not None:
+        if exp <= now:
+            _revoked_jtis.pop(jti, None)
+            return False
+        return True
+
+    try:
+        with SessionLocal() as db:
+            record = db.scalar(select(RevokedToken).where(RevokedToken.jti == jti))
+            if record is None:
+                return False
+            exp_dt = record.expires_at
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=UTC)
+            exp_ts = exp_dt.timestamp()
+            if exp_ts <= now:
+                db.delete(record)
+                db.commit()
+                return False
+            _revoked_jtis[jti] = exp_ts
+            return True
+    except SQLAlchemyError:
         return False
-    if exp <= time.time():
-        _revoked_jtis.pop(jti, None)
-        return False
-    return True
 
 
 def create_access_token(

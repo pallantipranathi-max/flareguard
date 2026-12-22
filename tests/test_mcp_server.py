@@ -54,8 +54,11 @@ def isolated_mcp_db(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, No
         Base.metadata.drop_all(bind=engine)
 
 
-def test_mcp_verify_hotspot_requires_valid_token(isolated_mcp_db: None) -> None:
+def test_mcp_verify_hotspot_requires_valid_token(
+    isolated_mcp_db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify verify_hotspot rejects missing or invalid bearer tokens."""
+    monkeypatch.delenv("FLAREGUARD_MCP_TOKEN", raising=False)
     with pytest.raises(PermissionError):
         mcp_mod.verify_hotspot(
             latitude=17.5325,
@@ -63,27 +66,29 @@ def test_mcp_verify_hotspot_requires_valid_token(isolated_mcp_db: None) -> None:
             frp_mw=170.0,
         )
 
+    monkeypatch.setenv("FLAREGUARD_MCP_TOKEN", "invalid.jwt.token")
     with pytest.raises(PermissionError):
         mcp_mod.verify_hotspot(
             latitude=17.5325,
             longitude=78.2645,
             frp_mw=170.0,
-            access_token="invalid.jwt.token",
         )
 
 
-def test_mcp_spatial_and_verify_tools_and_resource(isolated_mcp_db: None) -> None:
-    """Verify check_osm_facility, verify_hotspot, get_persistence_history, and stats resource."""
+def test_mcp_spatial_and_verify_tools_and_resource(
+    isolated_mcp_db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify check_osm_facility, env-authenticated verify_hotspot, history, and stats resource."""
     spatial_res = mcp_mod.check_osm_facility(latitude=17.5325, longitude=78.2645)
     assert spatial_res["matched_facility_id"] == "OSM-HYD-PATANCHERU"
     assert spatial_res["is_inside_polygon"] is True
 
     token = create_access_token("ndma_officer")
+    monkeypatch.setenv("FLAREGUARD_MCP_TOKEN", token)
     verify_res = mcp_mod.verify_hotspot(
         latitude=17.5325,
         longitude=78.2645,
         frp_mw=170.0,
-        access_token=token,
         acquired_at_iso="2026-12-16T13:00:00Z",
     )
     assert verify_res["classification"] == "CONFIRMED_INDUSTRIAL_ANOMALY"

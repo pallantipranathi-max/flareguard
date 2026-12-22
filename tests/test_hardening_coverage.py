@@ -144,3 +144,104 @@ def test_runtime_metrics_endpoint_returns_http_counters() -> None:
     body = res.json()
     assert "counters" in body
     assert body["counters"]["http_requests_total"] >= 1
+
+
+def test_revoked_token_persists_across_in_memory_cache_clear() -> None:
+    """Verify logged-out JWT JTIs remain revoked via SQLite even after memory cache clears."""
+    from app.core import security
+    from app.db.base import Base
+    from app.db.session import engine
+
+    Base.metadata.create_all(bind=engine)
+    token = create_access_token("ndma_officer")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    logout_res = client.post("/auth/logout", headers=headers)
+    assert logout_res.status_code == 200
+
+    # Simulate process restart by clearing the in-memory dictionary only
+    security._revoked_jtis.clear()
+
+    me_after_restart = client.get("/auth/me", headers=headers)
+    assert me_after_restart.status_code == 401
+    assert "revoked" in me_after_restart.json()["detail"].lower()
+
+
+def test_retention_purge_dry_run_and_delete() -> None:
+    """Verify data.retention purges expired hotspots/events while respecting --dry-run."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import create_engine, func, select
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.base import Base
+    from app.db.models import ThermalHotspot, VerificationEvent
+    from data.retention import purge_expired_records
+
+    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    SessionTest = sessionmaker(bind=eng, autoflush=False, autocommit=False)
+    Base.metadata.create_all(bind=eng)
+
+    now = datetime.now(UTC)
+    with SessionTest() as db:
+        old_hs = ThermalHotspot(
+            id="HS-OLD-001",
+            latitude=17.53,
+            longitude=78.26,
+            frp_mw=50.0,
+            brightness_k=330.0,
+            confidence=85,
+            satellite="VIIRS_SNPP",
+            acquired_at=now - timedelta(days=120),
+        )
+        fresh_hs = ThermalHotspot(
+            id="HS-NEW-001",
+            latitude=17.53,
+            longitude=78.26,
+            frp_mw=50.0,
+            brightness_k=330.0,
+            confidence=85,
+            satellite="VIIRS_SNPP",
+            acquired_at=now - timedelta(days=5),
+        )
+        db.add_all([old_hs, fresh_hs])
+        db.flush()
+        db.add_all(
+            [
+                VerificationEvent(
+                    id="EVT-OLD-001",
+                    hotspot_id="HS-OLD-001",
+                    facility_id=None,
+                    classification="NON_INDUSTRIAL_WILDFIRE_OR_NOISE",
+                    distance_to_facility_m=None,
+                    is_within_safety_buffer=False,
+                    persistence_ratio=0.0,
+                    frp_zscore=0.0,
+                    alert_suppressed=True,
+                    rule_triggered="RULE_04_OUTSIDE_INDUSTRIAL_ZONE",
+                ),
+                VerificationEvent(
+                    id="EVT-NEW-001",
+                    hotspot_id="HS-NEW-001",
+                    facility_id=None,
+                    classification="NON_INDUSTRIAL_WILDFIRE_OR_NOISE",
+                    distance_to_facility_m=None,
+                    is_within_safety_buffer=False,
+                    persistence_ratio=0.0,
+                    frp_zscore=0.0,
+                    alert_suppressed=True,
+                    rule_triggered="RULE_04_OUTSIDE_INDUSTRIAL_ZONE",
+                ),
+            ]
+        )
+        db.commit()
+
+        dry_summary = purge_expired_records(db=db, retention_days=90, dry_run=True)
+        assert dry_summary["hotspots_matched"] == 1
+        assert dry_summary["events_matched"] == 1
+        assert db.scalar(select(func.count(ThermalHotspot.id))) == 2
+
+        live_summary = purge_expired_records(db=db, retention_days=90, dry_run=False)
+        assert live_summary["hotspots_matched"] == 1
+        assert db.scalar(select(func.count(ThermalHotspot.id))) == 1
+        assert db.scalar(select(func.count(VerificationEvent.id))) == 1

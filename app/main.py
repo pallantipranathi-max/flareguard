@@ -150,7 +150,7 @@ async def add_security_and_request_id_headers(request: Request, call_next):
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self' https://unpkg.com; "
-        f"style-src 'self' 'unsafe-inline' https://unpkg.com {fonts_css_host}; "
+        f"style-src 'self' https://unpkg.com {fonts_css_host}; "
         f"font-src 'self' {fonts_bin_host}; "
         "img-src 'self' data: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com; "
         "frame-ancestors 'none'"

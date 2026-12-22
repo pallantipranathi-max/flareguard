@@ -31,10 +31,10 @@ jobs:
       - name: Run linter with Ruff
         run: ruff check .
 
-      - name: Run Bandit SAST security scan
+      - name: Run Bandit SAST and pip-audit scans
         run: |
           pip install bandit pip-audit
-          bandit -ll -r app mcp_server
+          bandit -ll -r app mcp_server data
           pip-audit -r requirements.txt
 
       - name: Run Pytest suite with 90% coverage gate
@@ -42,3 +42,13 @@ jobs:
           JWT_SECRET_KEY: ci-test-secret-key-not-for-production
           DATABASE_URL: sqlite:///./ci_test.db
         run: pytest --cov=app --cov=mcp_server --cov-fail-under=90 -v
+
+  docker-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build production Docker image
+        run: docker build -t flareguard:ci .

@@ -12,6 +12,7 @@ Exposes 4 deterministic & RAG tools and 1 live operational resource over FastMCP
 """
 
 import json
+import os
 from datetime import UTC, datetime
 from typing import Any
 
@@ -50,17 +51,20 @@ def verify_hotspot(
     latitude: float,
     longitude: float,
     frp_mw: float,
-    access_token: str = "",
     brightness_k: float = 350.0,
     confidence: int = 85,
     satellite: str = "VIIRS_SNPP",
     acquired_at_iso: str | None = None,
+    access_token: str = "",
 ) -> dict[str, Any]:
     """Run authenticated Stages 1-3 verification on a thermal hotspot and persist to DB."""
-    if not access_token or not access_token.strip():
-        raise PermissionError("Authentication required: provide a valid operator access_token.")
+    resolved_token = (os.getenv("FLAREGUARD_MCP_TOKEN", "") or access_token).strip()
+    if not resolved_token:
+        raise PermissionError(
+            "Authentication required: set FLAREGUARD_MCP_TOKEN in the MCP server environment."
+        )
     try:
-        decode_access_token_claims(access_token.strip())
+        decode_access_token_claims(resolved_token)
     except HTTPException as exc:
         raise PermissionError(f"Unauthorized MCP write request: {exc.detail}") from exc
 
