@@ -44,6 +44,8 @@ async function signIn(event) {
     if (!res.ok) { setLoginStatus("Sign-in unavailable (HTTP " + res.status + "). Try again shortly.", true); return; }
     const body = await res.json();
     authToken = body.access_token;
+    const logoutBtn = document.getElementById("logout-btn");
+    if (logoutBtn) logoutBtn.hidden = false;
     document.getElementById("op-pass").value = "";
     setLoginStatus("Signed in as " + username + ".", false);
     await refreshDashboard();
@@ -252,4 +254,46 @@ tickClock();
 setInterval(tickClock, 1000);
 initMap();
 await refreshDashboard();
+});
+
+async function signOut() {
+  if (authToken) {
+    try {
+      await fetch("/auth/logout", { method: "POST", headers: authHeaders() });
+    } catch (err) { console.error(err); }
+  }
+  authToken = null;
+  const logoutBtn = document.getElementById("logout-btn");
+  if (logoutBtn) logoutBtn.hidden = true;
+  setLoginStatus("Signed out. Session token revoked.", false);
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const loginForm = document.getElementById("login-form");
+  if (loginForm) loginForm.addEventListener("submit", signIn);
+
+  const logoutBtn = document.getElementById("logout-btn");
+  if (logoutBtn) logoutBtn.addEventListener("click", signOut);
+
+  document.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      fillPreset(
+        parseFloat(btn.dataset.lat),
+        parseFloat(btn.dataset.lon),
+        parseFloat(btn.dataset.frp)
+      );
+    });
+  });
+
+  const verifyBtn = document.getElementById("verify-btn");
+  if (verifyBtn) verifyBtn.addEventListener("click", submitHotspot);
+
+  const sopBtn = document.getElementById("sop-btn");
+  if (sopBtn) sopBtn.addEventListener("click", askSop);
+
+  document.getElementById("sop-query").value = "What is the evacuation perimeter and foam protocol for a chemical fire?";
+  tickClock();
+  setInterval(tickClock, 1000);
+  initMap();
+  await refreshDashboard();
 });

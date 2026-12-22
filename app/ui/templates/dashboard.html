@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FlareGuard ┬╖ Thermal Verification Console</title>
+  <title>FlareGuard Thermal Verification Console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -27,6 +27,7 @@
       <div class="field"><label for="op-user">Operator</label><input id="op-user" name="username" autocomplete="username" required minlength="3" /></div>
       <div class="field"><label for="op-pass">Password</label><input id="op-pass" name="password" type="password" autocomplete="current-password" required minlength="6" /></div>
       <button class="btn" id="login-btn" type="submit">Sign in</button>
+      <button class="btn ghost" id="logout-btn" type="button" hidden>Sign out</button>
       <span id="login-status" class="login-status" role="status">Sign in to load live telemetry and protocol guidance.</span>
     </form>
   </section>
