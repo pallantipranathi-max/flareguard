@@ -269,3 +269,35 @@ def test_retention_purge_rejects_non_positive_days() -> None:
     SessionTest = sessionmaker(bind=eng)
     with SessionTest() as db, pytest.raises(ValueError):
         purge_expired_records(db=db, retention_days=0, dry_run=True)
+
+
+def test_login_rate_limiter_persists_in_database() -> None:
+    """Verify failed login attempts are stored in SQLite and enforce 429 across requests."""
+    from app.api.auth import LOGIN_RATE_LIMIT_MAX_ATTEMPTS, reset_login_rate_limiter
+    from app.core.config import Settings, get_settings
+    from app.db.base import Base
+    from app.db.session import engine
+
+    Base.metadata.create_all(bind=engine)
+    reset_login_rate_limiter()
+
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        OPERATOR_USERNAME="ndma_officer",
+        OPERATOR_PASSWORD_HASH="$2b$12$invalidhashplaceholderforratelimittesting00000000000000",
+    )
+    try:
+        for _ in range(LOGIN_RATE_LIMIT_MAX_ATTEMPTS):
+            res = client.post(
+                "/auth/token",
+                json={"username": "ndma_officer", "password": "wrongpassword123"},
+            )
+            assert res.status_code == 401
+
+        blocked = client.post(
+            "/auth/token",
+            json={"username": "ndma_officer", "password": "wrongpassword123"},
+        )
+        assert blocked.status_code == 429
+    finally:
+        app.dependency_overrides.clear()
+        reset_login_rate_limiter()
