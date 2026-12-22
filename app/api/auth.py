@@ -1,5 +1,5 @@
 """
-JWT authentication endpoints for disaster-response operators and telemetry clients.
+JWT authentication and revocation endpoints for disaster-response operators.
 """
 
 import hmac
@@ -8,10 +8,17 @@ from collections import defaultdict, deque
 
 import bcrypt
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 
 from app.core.config import Settings, get_settings
-from app.core.security import create_access_token, verify_access_token
+from app.core.security import (
+    bearer_scheme,
+    create_access_token,
+    decode_access_token_claims,
+    revoke_token_jti,
+    verify_access_token,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -110,6 +117,23 @@ def login_for_access_token(
     _login_attempts_by_ip.pop(client_ip, None)
     token = create_access_token(subject=payload.username.strip(), settings=settings)
     return TokenResponse(access_token=token)
+
+
+@router.post("/logout")
+def logout_access_token(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, str]:
+    """Revoke the caller's active Bearer JWT immediately."""
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Bearer authentication token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    claims = decode_access_token_claims(credentials.credentials, settings=settings)
+    revoke_token_jti(str(claims["jti"]), float(claims["exp"]))
+    return {"status": "revoked", "operator": str(claims["sub"])}
 
 
 @router.get("/me")

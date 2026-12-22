@@ -3,7 +3,7 @@ Model Context Protocol (MCP) Server for FlareGuard — ThermoVerify AI (mcp_serv
 
 Exposes 4 deterministic & RAG tools and 1 live operational resource over FastMCP:
   Tools:
-    1. verify_hotspot: Run Stages 1-3 verification and persist audit event
+    1. verify_hotspot: Authenticated Stages 1-3 verification and audit persistence
     2. check_osm_facility: Evaluate WGS84 geodesic proximity to registered OSM facilities
     3. get_persistence_history: Compute 21-day DBSCAN persistence & MAD FRP Z-score
     4. retrieve_emergency_sop: Query citation-grounded NDMA chemical/refinery/wildfire SOPs
@@ -15,9 +15,11 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+from fastapi import HTTPException
 from mcp.server.mcpserver import MCPServer
 from sqlalchemy import func, select
 
+from app.core.security import decode_access_token_claims
 from app.db.base import Base
 from app.db.models import Facility, ThermalHotspot, VerificationEvent
 from app.db.session import SessionLocal
@@ -48,12 +50,20 @@ def verify_hotspot(
     latitude: float,
     longitude: float,
     frp_mw: float,
+    access_token: str = "",
     brightness_k: float = 350.0,
     confidence: int = 85,
     satellite: str = "VIIRS_SNPP",
     acquired_at_iso: str | None = None,
 ) -> dict[str, Any]:
-    """Run Stages 1-3 deterministic verification on a thermal hotspot and persist to DB."""
+    """Run authenticated Stages 1-3 verification on a thermal hotspot and persist to DB."""
+    if not access_token or not access_token.strip():
+        raise PermissionError("Authentication required: provide a valid operator access_token.")
+    try:
+        decode_access_token_claims(access_token.strip())
+    except HTTPException as exc:
+        raise PermissionError(f"Unauthorized MCP write request: {exc.detail}") from exc
+
     acq_dt = (
         datetime.fromisoformat(acquired_at_iso.replace("Z", "+00:00"))
         if acquired_at_iso

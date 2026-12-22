@@ -114,3 +114,33 @@ def test_session_factory_and_hotspots_list_endpoint() -> None:
     assert res.status_code == 200
     assert isinstance(res.json(), list)
     assert MAX_REQUEST_BODY_BYTES == 1_048_576
+
+
+def test_logout_revokes_token_immediately() -> None:
+    """Verify POST /auth/logout revokes the caller's token so subsequent calls return 401."""
+    token = create_access_token("ndma_officer")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    me_before = client.get("/auth/me", headers=headers)
+    assert me_before.status_code == 200
+
+    logout_res = client.post("/auth/logout", headers=headers)
+    assert logout_res.status_code == 200
+    assert logout_res.json()["status"] == "revoked"
+
+    me_after = client.get("/auth/me", headers=headers)
+    assert me_after.status_code == 401
+    assert "revoked" in me_after.json()["detail"].lower()
+
+
+def test_runtime_metrics_endpoint_returns_http_counters() -> None:
+    """Verify GET /metrics requires auth and returns accumulated HTTP request counters."""
+    unauth = client.get("/metrics")
+    assert unauth.status_code == 401
+
+    token = create_access_token("ndma_officer")
+    res = client.get("/metrics", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 200
+    body = res.json()
+    assert "counters" in body
+    assert body["counters"]["http_requests_total"] >= 1
